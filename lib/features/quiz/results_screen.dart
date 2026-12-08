@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'preview/quiz_preview_theme.dart';
+import '../../core/theme/app_theme.dart';
 import 'preview/preview_widgets.dart';
 import 'preview/sample_results.dart';
 import 'quiz_config.dart';

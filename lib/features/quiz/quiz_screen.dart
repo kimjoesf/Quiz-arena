@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'preview/answer_widgets.dart';
 import 'preview/preview_widgets.dart';
-import 'preview/quiz_preview_theme.dart';
+import '../../core/theme/app_theme.dart';
 import 'quiz_config.dart';
 
 // MS1 presentation state only. The real timer/scoring engine is added later.

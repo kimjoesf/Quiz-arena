@@ -1,4 +1,4 @@
-// Adapted from the complete project for the isolated Member 2 UI preview.
+// Shared Material 3 themes adapted from the complete project for Milestone 1.
 import 'package:flutter/material.dart';
 
 // Extra colours used by the quiz UI.
@@ -68,7 +68,7 @@ extension ThemeContext on BuildContext {
 }
 
 // Light and dark Material 3 themes for the app.
-class QuizPreviewTheme {
+class AppTheme {
   static const _spacing = AppSpacing();
 
   static final light = _build(

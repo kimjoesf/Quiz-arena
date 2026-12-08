@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'quiz_preview_theme.dart';
+import '../../../core/theme/app_theme.dart';
 
 class QuizCountdown extends StatelessWidget {
   const QuizCountdown({

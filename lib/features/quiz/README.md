@@ -10,11 +10,11 @@ From the project folder, with Flutter installed:
 
 ```powershell
 flutter pub get
-flutter run -t lib/main_member2.dart
+flutter run
 ```
 
-Choose a light or dark theme from the preview menu, then open Solo Quiz,
-Pass & Play, or Challenge a Friend. Select a category and press Start.
+Open Home, choose Solo, Pass & Play, or Challenge a friend, select a category,
+and press Start. Settings controls the shared saved light/dark/system theme.
 Pass & Play requires two to four distinct names and includes a handover view.
 Challenge setup shows the friend's nickname field without sending a challenge.
 
@@ -38,8 +38,8 @@ scores, challenge or leaderboard data is saved or uploaded.
 | `preview/answer_widgets.dart` | Answer cards and countdown adapted from the complete project |
 | `preview/preview_widgets.dart` | Content constraint, statistic tiles and visible voice controls |
 | `preview/sample_results.dart` | Local sample data for reviewing the results layout |
-| `preview/quiz_preview_theme.dart` | Complete-project Material 3 light/dark themes copied into the isolated feature preview |
-| `../../main_member2.dart` | Separate preview entry point and navigation callbacks |
+| `../../core/theme/app_theme.dart` | Complete-project Material 3 light/dark themes copied into the isolated feature preview |
+| `../../main.dart` | Shared application entry point |
 
 The setup uses a column on phones and side-by-side panels on tablets or
 landscape. Answers use one column on phones and two columns on wide screens.
@@ -55,41 +55,19 @@ and its lifecycle handling belong to later gameplay implementation.
 
 ## Integration boundary
 
-Other members' startup, auth, database, repositories, routing, shared theme
-and existing screens are untouched. The current default app startup references
-missing teammate files, so use the separate entry point for this contribution.
-The preview theme is local support for displaying Member 2's screens; it does
-not replace Member 1's shared theme. Theme persistence remains with the team's
-existing settings work.
+`lib/main.dart` is the only entry point. The shared root provides the existing
+Home, Profile and Settings view-models; the router connects them to setup,
+question and results. `core/preview/milestone_match_repository.dart` supplies
+read-only sample data through the existing match repository interface. It does
+not open SQLite or overwrite the saved account identity. Theme preferences use
+the existing SettingsRepository. Authentication, real questions, scoring,
+timers, speech, cloud services and match writes remain later-milestone work.
 
-`SetupScreen` returns a configuration through `onStart`. `QuizScreen` exposes
-`onResults`, and `ResultsScreen` exposes `onReplay` and `onSetup`. Member 1 can
-connect these to the main router and replace the preview theme import with the
-shared theme when the foundation is available. Real questions, scoring, timers,
-speech, match persistence and cloud features remain later-milestone work.
+No new test files were added. Existing tests had their outdated package imports
+corrected to match the pubspec name. Run `flutter test` for that existing suite.
+Run `dart analyze lib` and `flutter build web` to validate the shared entry point.
 
-## Verification
-
-No Python test files or automated test suites were added. Static checks cover
-relative-import resolution, balanced Dart delimiters, whitespace and change
-scope. The installed SDK was located through the lab project configuration at
-`C:\Users\Eng.Rowaida\Documents\Codex\tools\flutter`. Dart formatting
-and scoped analysis passed with no issues. The web preview build passed.
-Flutter reported WebAssembly dry-run warnings in the existing flutter_tts
-dependency; the standard web build succeeded. Visual verification still needs
-to be completed on a device or browser.
-
-With a compatible Flutter SDK installed, run:
-
-```powershell
-dart format lib/main_member2.dart lib/features/quiz
-dart analyze lib/main_member2.dart lib/features/quiz
-flutter build web -t lib/main_member2.dart
-```
-
-For visual review, open all three screens in light and dark themes at phone
-portrait, phone landscape and tablet sizes. Rotate after typing player names
-and selecting answers; verify retained input, feedback and the sample timer.
-Check the handover view, answer review expansion, replay reset, return to setup
-and quit confirmation. Screenshots and submission report generation are outside
-this code-only contribution.
+For visual review, open Home, Profile, Settings, setup, question and results in
+both themes at phone, landscape and tablet sizes. Rotate after entering names
+or selecting answers, check retained state, replay reset, return to setup and
+quit confirmation. The displayed countdown remains a fixed sample.

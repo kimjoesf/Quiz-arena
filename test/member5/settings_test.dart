@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_arena_starter/data/repositories/settings_repository.dart';
-import 'package:quiz_arena_starter/features/settings/settings_view_model.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
+import 'package:quiz_arena/features/settings/settings_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

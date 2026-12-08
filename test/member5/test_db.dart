@@ -1,6 +1,6 @@
-import 'package:quiz_arena_starter/core/database/app_database.dart';
-import 'package:quiz_arena_starter/data/models/match_record.dart';
-import 'package:quiz_arena_starter/data/models/player.dart';
+import 'package:quiz_arena/core/database/app_database.dart';
+import 'package:quiz_arena/data/models/match_record.dart';
+import 'package:quiz_arena/data/models/player.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Opens a fresh in-memory database with the real tables (no phone needed).

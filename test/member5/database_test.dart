@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_arena_starter/data/datasources/match_local_data_source.dart';
-import 'package:quiz_arena_starter/data/models/match_record.dart';
+import 'package:quiz_arena/data/datasources/match_local_data_source.dart';
+import 'package:quiz_arena/data/models/match_record.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'test_db.dart';

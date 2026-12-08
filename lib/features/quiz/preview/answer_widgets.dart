@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+
 import 'quiz_preview_theme.dart';
 
 class QuizCountdown extends StatelessWidget {
-  const QuizCountdown({required this.fraction, required this.seconds});
+  const QuizCountdown({
+    super.key,
+    required this.fraction,
+    required this.seconds,
+  });
   final double fraction;
   final int seconds;
 
@@ -32,6 +37,7 @@ enum AnswerState { idle, correct, incorrect, disabled }
 
 class AnswerOption extends StatelessWidget {
   const AnswerOption({
+    super.key,
     required this.letter,
     required this.text,
     required this.state,
@@ -95,4 +101,3 @@ class AnswerOption extends StatelessWidget {
     );
   }
 }
-

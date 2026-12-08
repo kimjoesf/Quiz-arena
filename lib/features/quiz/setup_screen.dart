@@ -11,7 +11,11 @@ const double _categoryPickerHeight = 300;
 // Milestone 1 adaptation of the complete project's setup layout.
 // The caller owns navigation; this screen has no auth, API or cloud dependency.
 class SetupScreen extends StatelessWidget {
-  const SetupScreen({super.key, this.mode = QuizMode.solo, required this.onStart});
+  const SetupScreen({
+    super.key,
+    this.mode = QuizMode.solo,
+    required this.onStart,
+  });
   final QuizMode mode;
   final ValueChanged<QuizConfig> onStart;
 

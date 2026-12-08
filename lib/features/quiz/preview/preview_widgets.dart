@@ -15,12 +15,17 @@ class PreviewVoiceButton extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(readAloud ? 'Read question aloud' : 'Voice controls'),
-        content: Text(readAloud
-            ? 'The question and four options will be read aloud. Device audio will be connected in a later milestone.'
-            : 'Say "A", "option B", or the answer text. Device speech will be connected in a later milestone.'),
-        actions: [TextButton(
-          onPressed: () => Navigator.pop(context), child: const Text('Close'),
-        )],
+        content: Text(
+          readAloud
+              ? 'The question and four options will be read aloud. Device audio will be connected in a later milestone.'
+              : 'Say "A", "option B", or the answer text. Device speech will be connected in a later milestone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     ),
   );
@@ -41,7 +46,12 @@ class QuizContent extends StatelessWidget {
 }
 
 class QuizStatTile extends StatelessWidget {
-  const QuizStatTile({super.key, required this.icon, required this.value, required this.label});
+  const QuizStatTile({
+    super.key,
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
   final IconData icon;
   final String value;
   final String label;
@@ -49,12 +59,15 @@ class QuizStatTile extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     child: Padding(
       padding: EdgeInsets.all(context.spacing.md),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: context.colors.primary),
-        SizedBox(height: context.spacing.sm),
-        Text(value, style: context.text.headlineSmall),
-        Text(label, style: context.text.bodySmall),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: context.colors.primary),
+          SizedBox(height: context.spacing.sm),
+          Text(value, style: context.text.headlineSmall),
+          Text(label, style: context.text.bodySmall),
+        ],
+      ),
     ),
   );
 }

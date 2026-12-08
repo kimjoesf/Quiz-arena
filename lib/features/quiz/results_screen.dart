@@ -7,7 +7,12 @@ import 'quiz_config.dart';
 
 // Results layout adapted from the complete project. No saving or XP writes.
 class ResultsScreen extends StatefulWidget {
-  const ResultsScreen({super.key, required this.result, required this.onReplay, required this.onSetup});
+  const ResultsScreen({
+    super.key,
+    required this.result,
+    required this.onReplay,
+    required this.onSetup,
+  });
   final VoidCallback onReplay;
   final VoidCallback onSetup;
   final QuizResult result;
@@ -40,24 +45,10 @@ class _ResultsScreenState extends State<ResultsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (result.saveError != null)
-                  Card(
-                    color: context.colors.errorContainer,
-                    child: Padding(
-                      padding: EdgeInsets.all(s.md),
-                      child: Text(
-                        result.saveError!,
-                        style: TextStyle(
-                          color: context.colors.onErrorContainer,
-                        ),
-                      ),
-                    ),
-                  ),
-                if (result.saveError != null) SizedBox(height: s.md),
                 if (result.isMultiplayer)
                   _Ranking(players: result.players)
                 else
-                  _Summary(player: best, xp: 70),
+                  _Summary(player: best, xp: 50),
                 SizedBox(height: s.lg),
                 Text(
                   result.isMultiplayer ? 'Review: ${best.name}' : 'Review',
@@ -107,8 +98,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 SizedBox(height: s.lg),
                 if (canReplay)
                   FilledButton.icon(
-                    onPressed: () =>
-                        widget.onReplay(),
+                    onPressed: () => widget.onReplay(),
                     icon: const Icon(Icons.replay_rounded),
                     label: const Text('Play again'),
                   ),

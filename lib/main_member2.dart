@@ -18,6 +18,36 @@ class Member2PreviewApp extends StatefulWidget {
 
 class _Member2PreviewAppState extends State<Member2PreviewApp> {
   ThemeMode mode = ThemeMode.light;
+
+  void _openQuiz(
+    BuildContext context,
+    QuizConfig config, {
+    bool replace = false,
+  }) {
+    final route = MaterialPageRoute<void>(
+      builder: (quizContext) => QuizScreen(
+        config: config,
+        onResults: () => Navigator.of(quizContext).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (resultContext) => ResultsScreen(
+              result: QuizResult.sample(config),
+              onReplay: () => _openQuiz(resultContext, config, replace: true),
+              onSetup: () => Navigator.of(resultContext).popUntil(
+                (route) =>
+                    route.settings.name == '/member2/setup' || route.isFirst,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (replace) {
+      Navigator.of(context).pushReplacement(route);
+    } else {
+      Navigator.of(context).push(route);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Quiz Arena - Member 2 MS1',
@@ -25,33 +55,37 @@ class _Member2PreviewAppState extends State<Member2PreviewApp> {
     theme: QuizPreviewTheme.light,
     darkTheme: QuizPreviewTheme.dark,
     themeMode: mode,
-    home: Builder(builder: (context) => Scaffold(
-      appBar: AppBar(title: const Text('Quiz Arena'), actions: [
-        IconButton(
-          tooltip: 'Switch theme',
-          icon: Icon(mode == ThemeMode.light ? Icons.dark_mode : Icons.light_mode),
-          onPressed: () => setState(() {
-            mode = mode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
-          }),
-        ),
-      ]),
-      body: QuizContentMenu(onOpen: (quizMode) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => SetupScreen(
-          mode: quizMode,
-          onStart: (config) => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (quizContext) => QuizScreen(config: config, onResults: () =>
-              Navigator.of(quizContext).push(MaterialPageRoute<void>(
-                builder: (resultContext) => ResultsScreen(
-                  result: QuizResult.sample(config),
-                  onReplay: () => Navigator.of(resultContext).pop(),
-                  onSetup: () => Navigator.of(resultContext).popUntil((route) => route.isFirst),
-                ),
-              )),
+    home: Builder(
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Quiz Arena'),
+          actions: [
+            IconButton(
+              tooltip: 'Switch theme',
+              icon: Icon(
+                mode == ThemeMode.light ? Icons.dark_mode : Icons.light_mode,
+              ),
+              onPressed: () => setState(() {
+                mode = mode == ThemeMode.light
+                    ? ThemeMode.dark
+                    : ThemeMode.light;
+              }),
             ),
-          )),
-        )),
-      )),
-    )),
+          ],
+        ),
+        body: QuizContentMenu(
+          onOpen: (quizMode) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/member2/setup'),
+              builder: (_) => SetupScreen(
+                mode: quizMode,
+                onStart: (config) => _openQuiz(context, config),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }
 
@@ -63,15 +97,22 @@ class QuizContentMenu extends StatelessWidget {
     padding: EdgeInsets.all(context.spacing.md),
     children: [
       Text('Member 2 - Milestone 1', style: context.text.headlineSmall),
-      Text('Layout preview with local sample content', style: context.text.bodyMedium),
+      Text(
+        'Layout preview with local sample content',
+        style: context.text.bodyMedium,
+      ),
       for (final entry in const {
         QuizMode.solo: 'Solo Quiz',
         QuizMode.passPlay: 'Pass & Play',
         QuizMode.challenge: 'Challenge a Friend',
-      }.entries) Padding(
-        padding: EdgeInsets.only(top: context.spacing.md),
-        child: FilledButton(onPressed: () => onOpen(entry.key), child: Text(entry.value)),
-      ),
+      }.entries)
+        Padding(
+          padding: EdgeInsets.only(top: context.spacing.md),
+          child: FilledButton(
+            onPressed: () => onOpen(entry.key),
+            child: Text(entry.value),
+          ),
+        ),
     ],
   );
 }

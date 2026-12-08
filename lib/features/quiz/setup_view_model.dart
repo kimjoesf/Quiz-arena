@@ -45,25 +45,56 @@ class SetupViewModel extends ChangeNotifier {
   }
 
   bool get canStart => validationError == null;
-  void select(PreviewCategory value) { selected = value; notifyListeners(); }
-  void setSearch(String value) { search = value; notifyListeners(); }
-  void setDifficulty(String value) { difficulty = value; notifyListeners(); }
-  void setAmount(int value) { amount = value; notifyListeners(); }
-  void setOpponent(String value) { opponent = value; notifyListeners(); }
-  void setName(int index, String value) { names[index] = value; notifyListeners(); }
-  void addPlayer() { if (names.length < 4) names.add(''); notifyListeners(); }
+  void select(PreviewCategory value) {
+    selected = value;
+    notifyListeners();
+  }
+
+  void setSearch(String value) {
+    search = value;
+    notifyListeners();
+  }
+
+  void setDifficulty(String value) {
+    difficulty = value;
+    notifyListeners();
+  }
+
+  void setAmount(int value) {
+    amount = value;
+    notifyListeners();
+  }
+
+  void setOpponent(String value) {
+    opponent = value;
+    notifyListeners();
+  }
+
+  void setName(int index, String value) {
+    names[index] = value;
+    notifyListeners();
+  }
+
+  void addPlayer() {
+    if (names.length < 4) names.add('');
+    notifyListeners();
+  }
+
   void removePlayer(int index) {
     if (names.length > 2) names.removeAt(index);
     notifyListeners();
   }
 
-  QuizConfig? buildConfig() => !canStart ? null : QuizConfig(
-    mode: mode,
-    category: selected!,
-    difficulty: difficulty,
-    amount: amount,
-    playerNames: mode == QuizMode.passPlay
-        ? List.unmodifiable(names.map((n) => n.trim())) : const [],
-    opponent: opponent.trim(),
-  );
+  QuizConfig? buildConfig() => !canStart
+      ? null
+      : QuizConfig(
+          mode: mode,
+          category: selected!,
+          difficulty: difficulty,
+          amount: amount,
+          playerNames: mode == QuizMode.passPlay
+              ? List.unmodifiable(names.map((n) => n.trim()))
+              : const [],
+          opponent: opponent.trim(),
+        );
 }

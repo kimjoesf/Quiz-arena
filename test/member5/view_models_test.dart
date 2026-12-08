@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_arena_starter/data/datasources/match_local_data_source.dart';
-import 'package:quiz_arena_starter/data/repositories/match_repository.dart';
-import 'package:quiz_arena_starter/data/repositories/settings_repository.dart';
-import 'package:quiz_arena_starter/features/home/home_view_model.dart';
-import 'package:quiz_arena_starter/features/profile/profile_view_model.dart';
+import 'package:quiz_arena/data/datasources/match_local_data_source.dart';
+import 'package:quiz_arena/data/repositories/match_repository.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
+import 'package:quiz_arena/features/home/home_view_model.dart';
+import 'package:quiz_arena/features/profile/profile_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_db.dart';

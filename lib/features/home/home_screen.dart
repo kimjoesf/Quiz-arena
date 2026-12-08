@@ -68,6 +68,7 @@ class _TopPart extends StatelessWidget {
               leading: const Icon(Icons.today),
               // Today's category comes from Member 4's daily rotation.
               title: const Text('Daily challenge'),
+              onTap: () => context.push('/setup/daily'),
               subtitle: Text(
                 vm.dailyDone ? 'Done for today' : 'Not played yet',
               ),

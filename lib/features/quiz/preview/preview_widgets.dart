@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'quiz_preview_theme.dart';
+import '../../../core/theme/app_theme.dart';
 
 // Visible voice entry points only; device speech integration is a later task.
 class PreviewVoiceButton extends StatelessWidget {

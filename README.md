@@ -24,21 +24,27 @@ A Flutter quiz app. This README records what has been built so far.
 
 **Routing constants** ([lib/core/routing/route_names.dart](lib/core/routing/route_names.dart)): `/setup`, `/pass-and-play`, `/arena` and `/packs`.
 
-**Tests** ([test/member5/](test/member5/)): 10 tests in total. They use an in-memory database through `sqflite_common_ffi`.
+**Tests** ([test/member5/](test/member5/)): 12 tests in total. They use an in-memory database through `sqflite_common_ffi`.
 - Database: saving a match, saving as a guest, rolling back a failed transaction, newest-first ordering, stats, and deletes cascading through the foreign key.
 - Settings: the default theme and saving it, and the switches.
 - View models: Home loading, and Profile loading and filtering.
 
-### Temporary
+### Milestone 1 integration
 
-[lib/main.dart](lib/main.dart) is temporary wiring that lets these screens run. It sets up the providers and Material 3 light and dark themes. Navigation uses a bottom bar on phones and a side rail on screens 600px or wider. Member 1 owns this file and will replace it; keep the Provider setup when merging.
+The shared `lib/main.dart` now opens Home, Profile and Settings, with quiz setup,
+question and sample results connected through one router. Solo, daily,
+pass-and-play and friend setup are reachable from Home. A question-packs notice
+keeps the unfinished packs route reachable without importing missing files.
 
-### Not done yet
+Both themes are shared through `core/theme/app_theme.dart`; Settings saves the
+choice. Navigation uses a bottom bar on phones and a side rail on wide screens.
+Home and Profile read sample data through their existing repository/view-model
+interfaces. No database, authentication, cloud sync or real gameplay backend is
+started for this UI milestone. Existing persistence code remains available for
+later integration. Quiz scores, countdown and result review are sample displays.
 
-- Startup, auth and real navigation (Member 1). The player id is currently hardcoded as `'guest'`.
-- `go_router` and `fl_chart` are added as dependencies but not used yet.
-- Screens for the routes in `RouteNames` (setup, pass-and-play, arena, packs).
-- Uploading pending scores to a server.
+The separate `main_member2.dart` preview has been removed. In Android Studio,
+select the Android emulator and run `lib/main.dart` using the green Run button.
 
 ## Running
 

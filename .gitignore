@@ -49,6 +49,7 @@ app.*.map.json
 
 # Local machine files and generated native build output
 **/.gradle/
+**/.kotlin/
 **/build/
 **/local.properties
 **/GeneratedPluginRegistrant.java

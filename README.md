@@ -29,6 +29,24 @@ A Flutter quiz app. This README records what has been built so far.
 - Settings: the default theme and saving it, and the switches.
 - View models: Home loading, and Profile loading and filtering.
 
+### Done (Member 4: competition, MS1 layout with mock data)
+
+**Rules** ([lib/core/rules/competition_rules.dart](lib/core/rules/competition_rules.dart))
+- `ChallengeRules`: winner (points first, then faster total time, otherwise a draw), first-completed-attempt rule, nickname (3 to 15 characters) and question count (5 to 50) validation.
+- `LeaderboardRules`: ranking by points, then accuracy, then nickname.
+
+**Data** ([lib/data/](lib/data/))
+- Models: `LeaderboardEntry`, `RankedEntry`, `Challenge`, `ChallengeQuestion`.
+- `LeaderboardRepository` and `ChallengeRepository` return mock data (`MockCompetitionData`) for MS1. Milestone 2 switches them to Firestore and SQLite.
+
+**Screens** ([lib/features/competition/](lib/features/competition/))
+- **Leaderboards**: Global/Weekly switch, top-3 podium, ranked list and a pinned "Your rank" bar. Side by side on screens 600px or wider.
+- **Arena challenges**: Received/Sent switch, accept and decline, and a "Challenge a friend" sheet with validation. Master-detail on wide screens.
+- **Challenge detail**: head-to-head result, winner, and a question-by-question breakdown.
+- Routes are in `competitionRoutes()` ([competition_routes.dart](lib/features/competition/competition_routes.dart)). Member 1 adds them to the app router.
+
+**Tests** ([test/member4/](test/member4/)): rules, view models, repository rules and widget tests for phone, tablet and dark theme.
+
 ### Temporary
 
 [lib/main.dart](lib/main.dart) is temporary wiring that lets these screens run. It sets up the providers and Material 3 light and dark themes. Navigation uses a bottom bar on phones and a side rail on screens 600px or wider. Member 1 owns this file and will replace it; keep the Provider setup when merging.

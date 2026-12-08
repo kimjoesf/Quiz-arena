@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'features/quiz/preview/quiz_preview_theme.dart';
 import 'features/quiz/quiz_config.dart';
+import 'features/quiz/quiz_screen.dart';
 import 'features/quiz/setup_screen.dart';
 
 // Independent MS1 entry point while other members build app-level dependencies.
@@ -35,9 +36,13 @@ class _Member2PreviewAppState extends State<Member2PreviewApp> {
       body: QuizContentMenu(onOpen: (quizMode) => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => SetupScreen(
           mode: quizMode,
-          onStart: (_) => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Question layout follows in the next commit.')),
-          ),
+          onStart: (config) => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (quizContext) => QuizScreen(config: config, onResults: () =>
+              ScaffoldMessenger.of(quizContext).showSnackBar(const SnackBar(
+                content: Text('Results layout follows in the next commit.'),
+              )),
+            ),
+          )),
         )),
       )),
     )),

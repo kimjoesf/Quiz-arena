@@ -5,4 +5,10 @@ class RouteNames {
   static const passAndPlay = '/pass-and-play';
   static const arena = '/arena';
   static const packs = '/packs';
+
+  // Competition (Member 4).
+  static const leaderboards = '/leaderboards';
+
+  /// One challenge's detail screen, e.g. `/arena/challenge/c2`.
+  static String challengeDetail(String id) => '$arena/challenge/$id';
 }

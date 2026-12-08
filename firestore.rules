@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// Quiz Arena security rules (Spark plan, no Cloud Functions).
+// NOTE: without a trusted backend a modified client could still fabricate a score;
+// these rules protect identities, ownership and the "first result only" guarantee.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function db() { return /databases/$(database)/documents; }
+
+    match /players/{uid} {
+      allow read: if signedIn();
+      allow create: if isUser(uid) && request.resource.data.role == 'player';
+      // role and nickname cannot be changed by the client
+      allow update: if isUser(uid)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.nickname == resource.data.nickname;
+    }
+
+    // One document per lower-case nickname keeps nicknames unique.
+    match /nicknames/{name} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Match id = document id: a retried upload is recognised as a duplicate.
+    match /matches/{matchId} {
+      allow read: if signedIn()
+        && (resource == null || resource.data.playerId == request.auth.uid);
+      allow create: if isUser(request.resource.data.playerId);
+    }
+
+    match /leaderboards/{period}/entries/{uid} {
+      allow read: if signedIn();
+      allow write: if isUser(uid);
+    }
+
+    match /challenges/{challengeId} {
+      allow create: if isUser(request.resource.data.challengerId)
+        && request.auth.uid in request.resource.data.participants;
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      // the question set is immutable: only "completedBy" may change
+      allow update: if signedIn() && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedBy']);
+
+      // Result id = player id and no update rule: only the first attempt counts.
+      match /results/{uid} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/challenges/$(challengeId)).data.participants;
+        allow create: if isUser(uid);
+      }
+    }
+
+    match /questionPacks/{packId} {
+      allow read: if signedIn();
+      allow create: if isUser(request.resource.data.creatorId);
+      allow update, delete: if isUser(resource.data.creatorId);
+
+      match /questions/{questionId} {
+        allow read: if signedIn();
+        allow write: if signedIn()
+          && getAfter(/databases/$(database)/documents/questionPacks/$(packId)).data.creatorId == request.auth.uid;
+      }
+    }
+  }
+}

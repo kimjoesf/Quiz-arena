@@ -1,11 +1,11 @@
 {
-    "name": "quiz_arena_starter",
-    "short_name": "quiz_arena_starter",
+    "name": "quiz_arena",
+    "short_name": "quiz_arena",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Quiz Arena - an offline-first competitive trivia game.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

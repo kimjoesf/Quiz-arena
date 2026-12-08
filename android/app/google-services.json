@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "848471711781",
+    "project_id": "default-2e666",
+    "storage_bucket": "default-2e666.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:848471711781:android:4691025ff157f8dbbd1fcc",
+        "android_client_info": {
+          "package_name": "com.quizarena.quiz_arena"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "848471711781-nhmi3uffptca31s8ofbmv7ab1ocrenjj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGCGNCQZfV9KNfSrRe5mGdujwlfN5lfb0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "848471711781-nhmi3uffptca31s8ofbmv7ab1ocrenjj.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

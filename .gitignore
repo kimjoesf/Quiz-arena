@@ -46,3 +46,24 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local machine files and generated native build output
+**/.gradle/
+**/build/
+**/local.properties
+**/GeneratedPluginRegistrant.java
+.flutter-plugins
+.packages
+
+# Never commit signing keys or local secrets
+**/key.properties
+**/*.keystore
+**/*.jks
+.env
+.env.*
+
+# Firebase/local emulator output
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

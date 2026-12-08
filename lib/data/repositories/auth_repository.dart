@@ -1,0 +1,144 @@
+import '../../core/errors/app_exception.dart';
+import '../../core/utils/cloud_guard.dart';
+import '../../domain/validators.dart';
+import '../datasources/cloud_data_source.dart';
+import '../datasources/firebase_auth_source.dart';
+import '../datasources/match_local_data_source.dart';
+import '../models/player_profile.dart';
+import 'settings_repository.dart';
+
+// Sign-in, registration and guest mode. [auth] and [cloud] are null when Firebase is not configured, in which case only guest mode is available.
+class AuthRepository {
+  AuthRepository({
+    required FirebaseAuthSource? authSource,
+    required CloudDataSource? cloudData,
+    required this._local,
+    required this._settings,
+  }) : _auth = authSource,
+       _cloud = cloudData;
+
+  final FirebaseAuthSource? _auth;
+  final CloudDataSource? _cloud;
+  final MatchLocalDataSource _local;
+  final SettingsRepository _settings;
+  // late final FirebaseAuthSource source = auth==null ? throw const AuthException('Cloud sign-in is not configured. Continue as guest.'): auth;
+
+  bool get cloudAvailable => _auth != null && _cloud != null;
+
+  FirebaseAuthSource get source => _requireAuthSource();
+  CloudDataSource get cloudData => _requireCloudSource();
+
+  // Restores the previous session at app start (Firebase user or guest).
+  Future<PlayerProfile?> restoreSession() async {
+    final user = _auth?.currentUser;
+    if (user != null) {
+      return await _local.getPlayer(user.uid) ??
+          await _loadCloudProfile(user.uid);
+    }
+    if (_settings.isGuest) {
+      return await _local.getPlayer(PlayerProfile.guestId) ??
+          await _saveGuest();
+    }
+    return null;
+  }
+
+  Future<PlayerProfile> signIn(String email, String password) async {
+    // final source = _requireCloud();
+    final user = await source.signIn(email, password);
+    return await _local.getPlayer(user.uid) ??
+        await _loadCloudProfile(user.uid);
+  }
+
+  Future<PlayerProfile> register({
+    required String nickname,
+    required String email,
+    required String password,
+  }) async {
+    // final source = _requireCloud();
+    final nicknameError = Validators.nickname(nickname);
+    if (nicknameError != null) throw AuthException(nicknameError);
+    if (!await cloudGuard(() => cloudData.isNicknameFree(nickname))) {
+      throw const AuthException('This nickname is already taken.');
+    }
+    final user = await source.register(email, password);
+    final profile = PlayerProfile(
+      id: user.uid,
+      nickname: nickname.trim(),
+      email: email.trim(),
+      createdAt: DateTime.now(),
+    );
+    try {
+      await cloudGuard(() => cloudData.createProfile(profile));
+    } on AppException {
+      await _rollbackNewAccount();
+      rethrow;
+    }
+    await _local.savePlayer(profile);
+    await _settings.setGuest(false);
+    return profile;
+  }
+
+  Future<PlayerProfile> continueAsGuest() async {
+    await _settings.setGuest(true);
+    return await _local.getPlayer(PlayerProfile.guestId) ?? await _saveGuest();
+  }
+
+  Future<void> sendPasswordReset(String email) {
+    // final source = _requireCloud();
+    return source.sendPasswordReset(email);
+  }
+
+  Future<void> signOut() async {
+    await _auth?.signOut();
+    await _settings.setGuest(false);
+  }
+
+  FirebaseAuthSource _requireAuthSource() {
+    final source = _auth;
+    if (source == null || _cloud == null) {
+      throw const AuthException(
+        'Cloud sign-in is not configured. Continue as guest.',
+      );
+    }
+    return source;
+  }
+
+  CloudDataSource _requireCloudSource() {
+    final cloudData = _cloud;
+    if (_auth == null || cloudData == null) {
+      throw const AuthException(
+        'Cloud sign-in is not configured. Continue as guest.',
+      );
+    }
+    return cloudData;
+  }
+
+  Future<void> _rollbackNewAccount() async {
+    try {
+      await source.deleteCurrentUser();
+    } on AppException {
+      await source.signOut();
+    }
+  }
+
+  Future<PlayerProfile> _saveGuest() async {
+    // this is just a named constructor to create a guest profile with default values.
+    final guest = PlayerProfile.guest();
+    await _local.savePlayer(guest);
+    return guest;
+  }
+
+  Future<PlayerProfile> _loadCloudProfile(String uid) async {
+    final remote = await cloudGuard(() => cloudData.getProfile(uid));
+
+    if (remote == null) {
+      await source.signOut();
+      throw const AppException(
+        'Your account profile is missing. Please sign in again or contact support.',
+      );
+    }
+
+    await _local.savePlayer(remote);
+    return remote;
+  }
+}

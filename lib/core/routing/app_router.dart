@@ -1,147 +1,135 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/models/question_pack.dart';
+import '../../features/arena/arena_screen.dart';
+import '../../features/arena/challenge_detail_screen.dart';
+import '../../features/auth/auth_view_model.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/recover_screen.dart';
+import '../../features/auth/register_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/leaderboard/leaderboard_screen.dart';
+import '../../features/packs/pack_editor_screen.dart';
+import '../../features/packs/packs_screen.dart';
 import '../../features/profile/profile_screen.dart';
-import '../../features/settings/settings_screen.dart';
 import '../../features/quiz/quiz_config.dart';
 import '../../features/quiz/quiz_screen.dart';
 import '../../features/quiz/results_screen.dart';
 import '../../features/quiz/setup_screen.dart';
-import '../../features/quiz/preview/sample_results.dart';
-import '../theme/app_theme.dart';
+import '../../features/settings/settings_screen.dart';
+import '../../features/shared/main_shell.dart';
+import '../../features/splash/splash_screen.dart';
 
-GoRouter createRouter() => GoRouter(
-  initialLocation: '/home',
+const _authRoutes = ['/login', '/register', '/recover'];
+
+// App routes are defined here. The redirect sends users to login or home
+// depending on whether they are signed in.
+GoRouter createRouter(AuthViewModel auth) => GoRouter(
+  initialLocation: '/',
+  refreshListenable: auth,
+  redirect: (context, state) {
+    final path = state.matchedLocation;
+    if (auth.status == AuthStatus.unknown) return path == '/' ? null : '/';
+    final signedIn = auth.status == AuthStatus.signedIn;
+    if (!signedIn) return _authRoutes.contains(path) ? null : '/login';
+    return (path == '/' || _authRoutes.contains(path)) ? '/home' : null;
+  },
   routes: [
-    ShellRoute(
-      builder: (context, state, child) =>
-          _MainShell(location: state.uri.path, child: child),
-      routes: [
-        GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
-        GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
-        GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+    GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
+    GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+    GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+    GoRoute(path: '/recover', builder: (_, _) => const RecoverScreen()),
+    StatefulShellRoute.indexedStack(
+      builder: (_, _, shell) => MainShell(shell: shell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/arena', builder: (_, _) => const ArenaScreen()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/leaderboard',
+              builder: (_, _) => const LeaderboardScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+          ],
+        ),
       ],
     ),
     GoRoute(
-      path: '/setup',
-      builder: (context, _) => _setup(context, QuizMode.solo),
+      path: '/setup/:mode',
+      builder: (_, state) => SetupScreen(
+        mode: switch (state.pathParameters['mode']) {
+          'passplay' => QuizMode.passPlay,
+          'challenge' => QuizMode.challenge,
+          _ => QuizMode.solo,
+        },
+      ),
     ),
-    GoRoute(
-      path: '/setup/daily',
-      builder: (context, _) => _setup(context, QuizMode.daily),
-    ),
-    GoRoute(
-      path: '/pass-and-play',
-      builder: (context, _) => _setup(context, QuizMode.passPlay),
-    ),
-    GoRoute(
-      path: '/arena',
-      builder: (context, _) => _setup(context, QuizMode.challenge),
-    ),
-    GoRoute(path: '/packs', builder: (_, _) => const _PacksNotice()),
     GoRoute(
       path: '/quiz',
-      redirect: (_, state) => state.extra is QuizConfig ? null : '/setup',
-      builder: (context, state) {
-        final config = state.extra! as QuizConfig;
-        return QuizScreen(
-          config: config,
-          onResults: () => context.pushReplacement(
-            '/results',
-            extra: QuizResult.sample(config),
-          ),
-        );
+      builder: (_, state) {
+        final config = state.extra;
+        if (config is! QuizConfig) return const MissingRouteStateScreen();
+        return QuizScreen(config: config);
       },
     ),
     GoRoute(
       path: '/results',
-      redirect: (_, state) => state.extra is QuizResult ? null : '/setup',
-      builder: (context, state) {
-        final result = state.extra! as QuizResult;
-        return ResultsScreen(
-          result: result,
-          onReplay: () =>
-              context.pushReplacement('/quiz', extra: result.config),
-          onSetup: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/home');
-            }
-          },
-        );
+      builder: (_, state) {
+        final result = state.extra;
+        if (result is! QuizResult) return const MissingRouteStateScreen();
+        return ResultsScreen(result: result);
       },
     ),
+    GoRoute(path: '/packs', builder: (_, _) => const PacksScreen()),
+    GoRoute(
+      path: '/packs/edit',
+      builder: (_, state) {
+        final pack = state.extra;
+        return PackEditorScreen(pack: pack is QuestionPack ? pack : null);
+      },
+    ),
+    GoRoute(
+      path: '/challenge/:id',
+      builder: (_, state) =>
+          ChallengeDetailScreen(challengeId: state.pathParameters['id']!),
+    ),
+    GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
   ],
 );
 
-Widget _setup(BuildContext context, QuizMode mode) => SetupScreen(
-  mode: mode,
-  onStart: (config) => context.push('/quiz', extra: config),
-);
+class MissingRouteStateScreen extends StatelessWidget {
+  const MissingRouteStateScreen({super.key});
 
-class _MainShell extends StatelessWidget {
-  const _MainShell({required this.location, required this.child});
-  final String location;
-  final Widget child;
-  static const paths = ['/home', '/profile', '/settings'];
   @override
   Widget build(BuildContext context) {
-    final index = paths.indexOf(location);
-    final selected = index < 0 ? 0 : index;
-    void select(int value) => context.go(paths[value]);
-    const destinations = [
-      NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-      NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
-      NavigationDestination(
-        icon: Icon(Icons.settings_outlined),
-        label: 'Settings',
-      ),
-    ];
     return Scaffold(
-      body: context.isWide
-          ? Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: selected,
-                  onDestinationSelected: select,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    for (final d in destinations)
-                      NavigationRailDestination(
-                        icon: d.icon,
-                        label: Text(d.label),
-                      ),
-                  ],
-                ),
-                Expanded(child: child),
-              ],
-            )
-          : child,
-      bottomNavigationBar: context.isWide
-          ? null
-          : NavigationBar(
-              selectedIndex: selected,
-              onDestinationSelected: select,
-              destinations: destinations,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('This page is no longer available.'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => context.go('/home'),
+              child: const Text('Back to home'),
             ),
+          ],
+        ),
+      ),
     );
   }
-}
-
-// The packs feature has not been supplied in this checkout.
-class _PacksNotice extends StatelessWidget {
-  const _PacksNotice();
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Question packs')),
-    body: Padding(
-      padding: EdgeInsets.all(context.spacing.md),
-      child: Text(
-        'Question packs will be connected when that feature is available.',
-        style: context.text.bodyLarge,
-      ),
-    ),
-  );
 }

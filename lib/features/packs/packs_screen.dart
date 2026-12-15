@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../data/models/question_pack.dart';
+import 'packs_view_model.dart';
+
+/// The list of the user's question packs, with create, edit, share and delete.
+class PacksScreen extends StatelessWidget {
+  const PacksScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<PacksViewModel>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('My packs')),
+      floatingActionButton: vm.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => context.push('/packs/edit'),
+              icon: const Icon(Icons.add),
+              label: const Text('New pack'),
+            ),
+      body: vm.isEmpty ? const _EmptyState() : _PackList(packs: vm.packs),
+    );
+  }
+}
+
+/// Shown when the user has no packs yet.
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.spacing;
+
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(space.lg),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: space.maxContentWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.collections_bookmark_outlined,
+                size: 64,
+                color: context.colors.onSurfaceVariant,
+              ),
+              SizedBox(height: space.md),
+              Text('No packs yet', style: context.text.titleLarge),
+              SizedBox(height: space.sm),
+              Text(
+                'Create your own set of questions and share it with friends.',
+                textAlign: TextAlign.center,
+                style: context.text.bodyMedium?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+              SizedBox(height: space.lg),
+              FilledButton.icon(
+                onPressed: () => context.push('/packs/edit'),
+                icon: const Icon(Icons.add),
+                label: const Text('Create a pack'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One column of cards on a phone, two columns on a wide screen.
+class _PackList extends StatelessWidget {
+  final List<QuestionPack> packs;
+
+  const _PackList({required this.packs});
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.spacing;
+    final wide = context.isWide;
+    final maxWidth = wide ? space.maxWideWidth : space.maxContentWidth;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: SingleChildScrollView(
+          // Extra bottom space keeps the last card clear of the button.
+          padding: EdgeInsets.fromLTRB(
+            space.md,
+            space.md,
+            space.md,
+            space.xl * 3,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = wide
+                  ? (constraints.maxWidth - space.md) / 2
+                  : constraints.maxWidth;
+              return Wrap(
+                spacing: space.md,
+                runSpacing: space.md,
+                children: [
+                  for (final pack in packs)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _PackCard(pack: pack),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A single pack: title, description, question count, status and actions.
+class _PackCard extends StatelessWidget {
+  final QuestionPack pack;
+
+  const _PackCard({required this.pack});
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.spacing;
+    final count = pack.questions.length;
+
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(space.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(pack.title, style: context.text.titleMedium),
+            SizedBox(height: space.xs),
+            Text(
+              pack.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.bodyMedium?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+            SizedBox(height: space.md),
+            Row(
+              children: [
+                Icon(
+                  Icons.quiz_outlined,
+                  size: 18,
+                  color: context.colors.onSurfaceVariant,
+                ),
+                SizedBox(width: space.xs),
+                Text(
+                  count == 1 ? '1 question' : '$count questions',
+                  style: context.text.bodyMedium,
+                ),
+                SizedBox(width: space.md),
+                _StatusChip(status: pack.status),
+              ],
+            ),
+            SizedBox(height: space.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: 'Edit',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => context.push('/packs/edit', extra: pack),
+                ),
+                IconButton(
+                  tooltip: 'Share',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: () => _share(context),
+                ),
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: context.colors.error,
+                  ),
+                  onPressed: () => _confirmDelete(context),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _share(BuildContext context) {
+    context.read<PacksViewModel>().publish(pack.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"${pack.title}" is now shared')),
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final vm = context.read<PacksViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete pack?'),
+        content: Text('"${pack.title}" and its questions will be removed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: dialogContext.colors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    vm.delete(pack.id);
+    messenger.showSnackBar(SnackBar(content: Text('"${pack.title}" deleted')));
+  }
+}
+
+/// Small label: green for published packs, amber for drafts.
+class _StatusChip extends StatelessWidget {
+  final String status;
+
+  const _StatusChip({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.spacing;
+    final published = status == 'published';
+    final color = published
+        ? context.quizColors.success
+        : context.quizColors.warning;
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: space.sm, vertical: space.xs),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(space.radius),
+      ),
+      child: Text(
+        published ? 'Published' : 'Draft',
+        style: context.text.labelMedium?.copyWith(color: color),
+      ),
+    );
+  }
+}

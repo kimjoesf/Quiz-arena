@@ -6,8 +6,10 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 
 /// Opens the local SQLite database and creates its tables.
 class AppDatabase {
-  /// Version 1 had Member 5's tables; version 2 added the question packs.
-  static const version = 2;
+  /// Version 1 had Member 5's tables. Version 2 added either the categories
+  /// cache or the question packs (two branches both used 2). Version 3 has
+  /// both.
+  static const version = 3;
 
   /// Opens the encrypted database file (creates it the first time).
   static Future<Database> open() async {
@@ -15,24 +17,11 @@ class AppDatabase {
     return openDatabase(
       path,
       password: await _getKey(),
-<<<<<<< HEAD
-      version: 2,
-      onConfigure: configure,
-      onCreate: createTables,
-      onUpgrade: upgrade,
-=======
       version: version,
       onConfigure: configure,
       onCreate: createTables,
       onUpgrade: upgradeTables,
->>>>>>> origin/main
     );
-  }
-
-  /// Version 2 added the categories cache. Phones that already have
-  /// version 1 only get the new table; their games are kept.
-  static Future<void> upgrade(Database db, int oldVersion, int _) async {
-    if (oldVersion < 2) await _createCategories(db);
   }
 
   /// Returns the encryption key, creating a random one the first time.
@@ -109,34 +98,37 @@ class AppDatabase {
         created_at TEXT NOT NULL
       )''');
 
-<<<<<<< HEAD
     await _createCategories(db);
-  }
-
-  /// Cache of the API's category list, so Game Setup works offline.
-  static Future<void> _createCategories(Database db) async {
-    await db.execute('''
-      CREATE TABLE categories (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL
-      )''');
-=======
     await _createPackTables(db);
   }
 
   /// Brings an older database up to date without touching its data.
+  /// A version 2 database has only one of the two new table groups, so
+  /// both are created "if not exists".
   static Future<void> upgradeTables(
     Database db,
     int oldVersion,
     int newVersion,
   ) async {
-    if (oldVersion < 2) await _createPackTables(db);
+    if (oldVersion < 3) {
+      await _createCategories(db);
+      await _createPackTables(db);
+    }
+  }
+
+  /// Cache of the API's category list, so Game Setup works offline.
+  static Future<void> _createCategories(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS categories (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      )''');
   }
 
   /// Creates Member 3's tables for question packs.
   static Future<void> _createPackTables(Database db) async {
     await db.execute('''
-      CREATE TABLE question_packs (
+      CREATE TABLE IF NOT EXISTS question_packs (
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         description TEXT NOT NULL,
@@ -145,14 +137,14 @@ class AppDatabase {
         updated_at TEXT NOT NULL
       )''');
     await db.execute(
-      'CREATE INDEX idx_packs_creator '
+      'CREATE INDEX IF NOT EXISTS idx_packs_creator '
       'ON question_packs(creator_id, updated_at)',
     );
 
     // options holds the four answers as a JSON list. position keeps the
     // questions in order. A question id only has to be unique in its pack.
     await db.execute('''
-      CREATE TABLE pack_questions (
+      CREATE TABLE IF NOT EXISTS pack_questions (
         id TEXT NOT NULL,
         pack_id TEXT NOT NULL
           REFERENCES question_packs(id) ON DELETE CASCADE,
@@ -165,9 +157,8 @@ class AppDatabase {
         PRIMARY KEY (pack_id, id)
       )''');
     await db.execute(
-      'CREATE INDEX idx_pack_questions_pack '
+      'CREATE INDEX IF NOT EXISTS idx_pack_questions_pack '
       'ON pack_questions(pack_id, position)',
     );
->>>>>>> origin/main
   }
 }

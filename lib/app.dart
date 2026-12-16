@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/app_dependencies.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/auth_view_model.dart';
 import 'features/home/home_view_model.dart';
 import 'features/packs/packs_view_model.dart';
 import 'features/profile/profile_view_model.dart';
@@ -31,10 +32,25 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     widget.deps.settings,
   )..load();
   late final PacksViewModel _packs = PacksViewModel();
-  late final GoRouter _router = createRouter();
+  late final AuthViewModel _auth = AuthViewModel(widget.deps.auth);
+  late final GoRouter _router = createRouter(_auth);
+
+  @override
+  void initState() {
+    super.initState();
+    // After sign-in, guest mode or sign-out, reload the player's data.
+    _auth.addListener(_reloadPlayer);
+  }
+
+  void _reloadPlayer() {
+    _home.load();
+    _profile.load();
+  }
 
   @override
   void dispose() {
+    _auth.removeListener(_reloadPlayer);
+    _auth.dispose();
     _router.dispose();
     _settings.dispose();
     _home.dispose();
@@ -48,6 +64,8 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     providers: [
       Provider.value(value: widget.deps.settings),
       Provider.value(value: widget.deps.matches),
+      Provider.value(value: widget.deps.categories),
+      ChangeNotifierProvider.value(value: _auth),
       Provider.value(value: widget.deps.challenges),
       Provider.value(value: widget.deps.leaderboards),
       ChangeNotifierProvider.value(value: _settings),

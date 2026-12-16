@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/models/question_pack.dart';
+import '../../features/auth/auth_view_model.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/recover_screen.dart';
+import '../../features/auth/register_screen.dart';
 import '../../features/competition/competition_routes.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/packs/pack_editor_screen.dart';
@@ -13,12 +17,33 @@ import '../../features/quiz/quiz_screen.dart';
 import '../../features/quiz/results_screen.dart';
 import '../../features/quiz/setup_screen.dart';
 import '../../features/settings/settings_screen.dart';
+import '../../features/splash/splash_screen.dart';
 import '../theme/app_theme.dart';
 import 'route_names.dart';
 
-GoRouter createRouter() => GoRouter(
-  initialLocation: '/home',
+const _authPages = ['/login', '/register', '/recover'];
+
+// The redirect decides where the user may go:
+//  * while the saved session is being restored -> splash ('/'),
+//  * signed out -> login, register or recover only,
+//  * signed in or guest -> not back to splash or login (go to home).
+// refreshListenable re-runs it whenever AuthViewModel changes.
+GoRouter createRouter(AuthViewModel auth) => GoRouter(
+  initialLocation: '/',
+  refreshListenable: auth,
+  redirect: (context, state) {
+    final path = state.matchedLocation;
+    if (auth.status == AuthStatus.unknown) return path == '/' ? null : '/';
+    if (auth.status == AuthStatus.signedOut) {
+      return _authPages.contains(path) ? null : '/login';
+    }
+    return (path == '/' || _authPages.contains(path)) ? '/home' : null;
+  },
   routes: [
+    GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
+    GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+    GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+    GoRoute(path: '/recover', builder: (_, _) => const RecoverScreen()),
     ShellRoute(
       builder: (context, state, child) =>
           _MainShell(location: state.uri.path, child: child),
@@ -41,10 +66,7 @@ GoRouter createRouter() => GoRouter(
       path: RouteNames.passAndPlay,
       builder: (context, _) => _setup(context, QuizMode.passPlay),
     ),
-    GoRoute(
-      path: RouteNames.packs,
-      builder: (_, _) => const PacksScreen(),
-    ),
+    GoRoute(path: RouteNames.packs, builder: (_, _) => const PacksScreen()),
     GoRoute(
       path: '/packs/edit',
       builder: (_, state) {

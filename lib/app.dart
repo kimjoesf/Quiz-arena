@@ -6,6 +6,7 @@ import 'core/app_dependencies.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/home/home_view_model.dart';
+import 'features/packs/packs_view_model.dart';
 import 'features/profile/profile_view_model.dart';
 import 'features/settings/settings_view_model.dart';
 
@@ -29,6 +30,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     widget.deps.matches,
     widget.deps.settings,
   )..load();
+  late final PacksViewModel _packs = PacksViewModel();
   late final GoRouter _router = createRouter();
 
   @override
@@ -37,6 +39,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _settings.dispose();
     _home.dispose();
     _profile.dispose();
+    _packs.dispose();
     super.dispose();
   }
 
@@ -45,9 +48,12 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     providers: [
       Provider.value(value: widget.deps.settings),
       Provider.value(value: widget.deps.matches),
+      Provider.value(value: widget.deps.challenges),
+      Provider.value(value: widget.deps.leaderboards),
       ChangeNotifierProvider.value(value: _settings),
       ChangeNotifierProvider.value(value: _home),
       ChangeNotifierProvider.value(value: _profile),
+      ChangeNotifierProvider.value(value: _packs),
     ],
     child: Consumer<SettingsViewModel>(
       builder: (context, settings, _) => MaterialApp.router(

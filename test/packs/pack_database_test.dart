@@ -154,10 +154,10 @@ void main() {
     setUp(() async => db = await openApp(path));
     tearDown(() => db.close());
 
-    test('has the pack tables and indexes at version 2', () async {
+    test('has the pack tables and indexes at the latest version', () async {
       final names = [for (final row in await schema(db)) row['name']];
 
-      expect(await db.getVersion(), 2);
+      expect(await db.getVersion(), AppDatabase.version);
       expect(
         names,
         containsAll([
@@ -213,7 +213,7 @@ void main() {
       db = await openApp(path);
       addTearDown(() => db.close());
 
-      expect(await db.getVersion(), 2);
+      expect(await db.getVersion(), AppDatabase.version);
       for (final table in oldTables) {
         expect(await db.query(table), before[table], reason: table);
         expect(before[table], hasLength(1), reason: table);
@@ -235,5 +235,33 @@ void main() {
       await upgraded.insert('pack_questions', question('q1'));
       expect(await upgraded.query('pack_questions'), hasLength(1));
     });
+  });
+  test('a version 2 database with only categories also gets packs', () async {
+    // The other version 2: the categories cache instead of the pack tables.
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 2,
+        onConfigure: AppDatabase.configure,
+        onCreate: (db, _) async {
+          for (final statement in version1Schema) {
+            await db.execute(statement);
+          }
+          await db.execute(
+            'CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
+          );
+        },
+      ),
+    );
+    await old.insert('categories', {'id': '9', 'name': 'General'});
+    await old.close();
+
+    final db = await openApp(path);
+    addTearDown(() => db.close());
+
+    expect(await db.getVersion(), AppDatabase.version);
+    expect(await db.query('categories'), hasLength(1));
+    await db.insert('question_packs', pack);
+    expect(await db.query('question_packs'), hasLength(1));
   });
 }

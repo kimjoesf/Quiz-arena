@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/models/question_pack.dart';
+import 'features/packs/pack_editor_screen.dart';
 import 'features/packs/packs_screen.dart';
 import 'features/packs/packs_view_model.dart';
 
@@ -27,7 +28,7 @@ class _PacksPreviewAppState extends State<PacksPreviewApp> {
         path: '/packs/edit',
         builder: (_, state) {
           final pack = state.extra;
-          return _EditPlaceholder(pack: pack is QuestionPack ? pack : null);
+          return PackEditorScreen(pack: pack is QuestionPack ? pack : null);
         },
       ),
     ],
@@ -48,32 +49,6 @@ class _PacksPreviewAppState extends State<PacksPreviewApp> {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         routerConfig: _router,
-      ),
-    );
-  }
-}
-
-// Stands in for the pack editor, which is built in a later step.
-class _EditPlaceholder extends StatelessWidget {
-  final QuestionPack? pack;
-
-  const _EditPlaceholder({required this.pack});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(pack == null ? 'New pack' : 'Edit pack')),
-      body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(context.spacing.lg),
-          child: Text(
-            pack == null
-                ? 'The pack editor will open here.'
-                : 'The pack editor will open here for "${pack!.title}".',
-            textAlign: TextAlign.center,
-            style: context.text.bodyLarge,
-          ),
-        ),
       ),
     );
   }

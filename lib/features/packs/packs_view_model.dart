@@ -5,6 +5,9 @@ import '../../data/models/question_pack.dart';
 
 /// State for the packs list. For now the packs are 3 samples kept in memory.
 class PacksViewModel extends ChangeNotifier {
+  /// Stands in for the signed-in user until packs are stored in the cloud.
+  static const currentUserId = 'sample-user';
+
   final List<QuestionPack> _packs = [
     _samplePack(
       id: 'sample-1',
@@ -36,6 +39,17 @@ class PacksViewModel extends ChangeNotifier {
 
   bool get isEmpty => _packs.isEmpty;
 
+  /// Adds a new pack, or replaces the one with the same id.
+  void save(QuestionPack pack) {
+    final index = _packs.indexWhere((p) => p.id == pack.id);
+    if (index == -1) {
+      _packs.add(pack);
+    } else {
+      _packs[index] = pack;
+    }
+    notifyListeners();
+  }
+
   void delete(String id) {
     _packs.removeWhere((p) => p.id == id);
     notifyListeners();
@@ -64,7 +78,7 @@ class PacksViewModel extends ChangeNotifier {
       id: id,
       title: title,
       description: description,
-      creatorId: 'sample-user',
+      creatorId: currentUserId,
       status: status,
       updatedAt: updatedAt,
       questions: List.generate(

@@ -2,11 +2,11 @@ import '../models/challenge.dart';
 import '../models/leaderboard_entry.dart';
 import '../models/match_record.dart';
 import '../models/player_profile.dart';
-import '../models/question_pack.dart';
+import 'pack_cloud_source.dart';
 
 // Cloud database operations used by the repositories. Tests can replace
 // Firestore with a fake implementation.
-abstract class CloudDataSource {
+abstract class CloudDataSource implements PackCloudSource {
   // Players
 
   Future<bool> isNicknameFree(String nickname);
@@ -36,8 +36,5 @@ abstract class CloudDataSource {
     ChallengeResult result,
   );
 
-  // Question packs
-  Future<void> publishPack(QuestionPack pack);
-  Future<List<QuestionPack>> publishedPacks();
-  Future<QuestionPack?> fetchPack(String id);
+  // Question packs: see PackCloudSource.
 }

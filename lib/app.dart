@@ -30,7 +30,10 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     widget.deps.matches,
     widget.deps.settings,
   )..load();
-  late final PacksViewModel _packs = PacksViewModel();
+  late final PacksViewModel _packs = PacksViewModel(
+    widget.deps.packs,
+    widget.deps.settings,
+  )..load();
   late final GoRouter _router = createRouter();
 
   @override
@@ -48,6 +51,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     providers: [
       Provider.value(value: widget.deps.settings),
       Provider.value(value: widget.deps.matches),
+      Provider.value(value: widget.deps.packs),
       Provider.value(value: widget.deps.challenges),
       Provider.value(value: widget.deps.leaderboards),
       ChangeNotifierProvider.value(value: _settings),

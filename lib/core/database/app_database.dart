@@ -4,17 +4,21 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
-/// Opens the local SQLite database and creates Member 5's tables.
+/// Opens the local SQLite database and creates its tables.
 class AppDatabase {
+  /// Version 1 had Member 5's tables; version 2 added the question packs.
+  static const version = 2;
+
   /// Opens the encrypted database file (creates it the first time).
   static Future<Database> open() async {
     final path = join(await getDatabasesPath(), 'quiz_arena.db');
     return openDatabase(
       path,
       password: await _getKey(),
-      version: 1,
+      version: version,
       onConfigure: configure,
       onCreate: createTables,
+      onUpgrade: upgradeTables,
     );
   }
 
@@ -39,7 +43,7 @@ class AppDatabase {
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
-  /// Creates Member 5's tables. (Member 3's tables will be added here later.)
+  /// Creates every table of a new database.
   static Future<void> createTables(Database db, int version) async {
     await db.execute('''
       CREATE TABLE players (
@@ -91,5 +95,53 @@ class AppDatabase {
         attempts INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
       )''');
+
+    await _createPackTables(db);
+  }
+
+  /// Brings an older database up to date without touching its data.
+  static Future<void> upgradeTables(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) await _createPackTables(db);
+  }
+
+  /// Creates Member 3's tables for question packs.
+  static Future<void> _createPackTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE question_packs (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        creator_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )''');
+    await db.execute(
+      'CREATE INDEX idx_packs_creator '
+      'ON question_packs(creator_id, updated_at)',
+    );
+
+    // options holds the four answers as a JSON list. position keeps the
+    // questions in order. A question id only has to be unique in its pack.
+    await db.execute('''
+      CREATE TABLE pack_questions (
+        id TEXT NOT NULL,
+        pack_id TEXT NOT NULL
+          REFERENCES question_packs(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        options TEXT NOT NULL,
+        correct_index INTEGER NOT NULL,
+        category_id TEXT,
+        difficulty TEXT,
+        PRIMARY KEY (pack_id, id)
+      )''');
+    await db.execute(
+      'CREATE INDEX idx_pack_questions_pack '
+      'ON pack_questions(pack_id, position)',
+    );
   }
 }

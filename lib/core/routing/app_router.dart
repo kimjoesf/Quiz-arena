@@ -6,6 +6,7 @@ import '../../features/competition/competition_routes.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/packs/pack_editor_screen.dart';
 import '../../features/packs/packs_screen.dart';
+import '../../features/packs/shared_packs_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/quiz/preview/sample_results.dart';
 import '../../features/quiz/quiz_config.dart';
@@ -44,6 +45,10 @@ GoRouter createRouter() => GoRouter(
     GoRoute(
       path: RouteNames.packs,
       builder: (_, _) => const PacksScreen(),
+    ),
+    GoRoute(
+      path: '/packs/shared',
+      builder: (_, _) => const SharedPacksScreen(),
     ),
     GoRoute(
       path: '/packs/edit',

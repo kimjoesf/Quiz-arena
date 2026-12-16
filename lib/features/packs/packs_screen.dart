@@ -15,15 +15,68 @@ class PacksScreen extends StatelessWidget {
     final vm = context.watch<PacksViewModel>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My packs')),
-      floatingActionButton: vm.isEmpty
+      appBar: AppBar(
+        title: const Text('My packs'),
+        actions: [
+          IconButton(
+            tooltip: 'Shared packs',
+            icon: const Icon(Icons.public),
+            onPressed: () => context.push('/packs/shared'),
+          ),
+          SizedBox(width: context.spacing.sm),
+        ],
+      ),
+      floatingActionButton:
+          vm.isLoading || vm.errorMessage != null || vm.isEmpty
           ? null
           : FloatingActionButton.extended(
               onPressed: () => context.push('/packs/edit'),
               icon: const Icon(Icons.add),
               label: const Text('New pack'),
             ),
-      body: vm.isEmpty ? const _EmptyState() : _PackList(packs: vm.packs),
+      body: vm.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : vm.errorMessage != null
+          ? _ErrorState(message: vm.errorMessage!)
+          : vm.isEmpty
+          ? const _EmptyState()
+          : _PackList(packs: vm.packs),
+    );
+  }
+}
+
+/// Shown when the packs could not be read, with a way to try again.
+class _ErrorState extends StatelessWidget {
+  final String message;
+
+  const _ErrorState({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.spacing;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(space.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 64, color: context.colors.error),
+            SizedBox(height: space.md),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: context.text.titleMedium,
+            ),
+            SizedBox(height: space.lg),
+            FilledButton.icon(
+              onPressed: () => context.read<PacksViewModel>().load(),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -131,6 +184,8 @@ class _PackCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final space = context.spacing;
     final count = pack.questions.length;
+    // Editing and deleting are off while the pack is uploading.
+    final sharing = context.watch<PacksViewModel>().isSharing(pack.id);
 
     return Card(
       child: Padding(
@@ -172,20 +227,24 @@ class _PackCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Edit',
                   icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => context.push('/packs/edit', extra: pack),
+                  onPressed: sharing
+                      ? null
+                      : () => context.push('/packs/edit', extra: pack),
                 ),
                 IconButton(
                   tooltip: 'Share',
-                  icon: const Icon(Icons.share_outlined),
-                  onPressed: () => _share(context),
+                  icon: sharing
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.share_outlined),
+                  onPressed: sharing ? null : () => _share(context),
                 ),
                 IconButton(
                   tooltip: 'Delete',
-                  icon: Icon(
-                    Icons.delete_outline,
-                    color: context.colors.error,
-                  ),
-                  onPressed: () => _confirmDelete(context),
+                  icon: Icon(Icons.delete_outline, color: context.colors.error),
+                  onPressed: sharing ? null : () => _confirmDelete(context),
                 ),
               ],
             ),
@@ -195,10 +254,19 @@ class _PackCard extends StatelessWidget {
     );
   }
 
-  void _share(BuildContext context) {
-    context.read<PacksViewModel>().publish(pack.id);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"${pack.title}" is now shared')),
+  Future<void> _share(BuildContext context) async {
+    final vm = context.read<PacksViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final problem = await vm.publish(pack.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          problem == null
+              ? '"${pack.title}" is now shared'
+              : '"${pack.title}" was not shared. $problem',
+        ),
+      ),
     );
   }
 
@@ -228,8 +296,16 @@ class _PackCard extends StatelessWidget {
     );
 
     if (confirmed != true) return;
-    vm.delete(pack.id);
-    messenger.showSnackBar(SnackBar(content: Text('"${pack.title}" deleted')));
+    final deleted = await vm.delete(pack.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          deleted
+              ? '"${pack.title}" deleted'
+              : 'Could not delete "${pack.title}". Try again.',
+        ),
+      ),
+    );
   }
 }
 

@@ -92,6 +92,34 @@ class MatchAnswer {
   };
 }
 
+/// What is sent to Firestore when a queued score is uploaded
+/// (one document in `matches`, plus the leaderboard entries).
+class MatchUpload {
+  final String matchId;
+  final String playerId;
+  final String nickname;
+  final int level;
+  final int totalScore;
+  final DateTime createdAt;
+
+  const MatchUpload({
+    required this.matchId,
+    required this.playerId,
+    required this.nickname,
+    required this.level,
+    required this.totalScore,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'playerId': playerId,
+    'nickname': nickname,
+    'level': level,
+    'score': totalScore,
+    'createdAt': createdAt.toIso8601String(),
+  };
+}
+
 /// Totals shown on the profile screen, calculated from the matches table.
 class ProfileStats {
   final int gamesPlayed;

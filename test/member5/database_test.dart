@@ -42,6 +42,23 @@ void main() {
     expect(await source.countPendingScores(), 1);
   });
 
+  test(
+    'saving the same player twice keeps one row with the new values',
+    () async {
+      await source.insertMatch(
+        testMatch('m1'),
+        [],
+        testPlayer(),
+        queueUpload: false,
+      );
+      await source.savePlayer(testPlayer(xp: 70, streak: 2));
+
+      expect((await db.query('players')).length, 1);
+      expect((await source.getPlayer('p1'))!.xp, 70);
+      expect((await source.getMatches('p1')).length, 1); // match is kept
+    },
+  );
+
   test('guest match is saved without an upload row', () async {
     await source.insertMatch(
       testMatch('m1'),

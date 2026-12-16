@@ -17,14 +17,14 @@ class MatchLocalDataSource {
 
   /// Adds the player, or updates them if they already exist.
   /// (Used when someone signs in or chooses guest mode.)
+  /// Conflict strategy: REPLACE. If a row with the same id exists,
+  /// the new values overwrite it, so there is never a duplicate player.
   Future<void> savePlayer(Player player) async {
-    final updated = await db.update(
+    await db.insert(
       'players',
       player.toMap(),
-      where: 'id = ?',
-      whereArgs: [player.id],
+      conflictAlgorithm: ConflictAlgorithm.replace,
     );
-    if (updated == 0) await db.insert('players', player.toMap());
   }
 
   /// Saves a match, its answers, the player's new progress and

@@ -15,7 +15,17 @@ class PacksScreen extends StatelessWidget {
     final vm = context.watch<PacksViewModel>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My packs')),
+      appBar: AppBar(
+        title: const Text('My packs'),
+        actions: [
+          IconButton(
+            tooltip: 'Shared packs',
+            icon: const Icon(Icons.public),
+            onPressed: () => context.push('/packs/shared'),
+          ),
+          SizedBox(width: context.spacing.sm),
+        ],
+      ),
       floatingActionButton:
           vm.isLoading || vm.errorMessage != null || vm.isEmpty
           ? null
@@ -174,6 +184,8 @@ class _PackCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final space = context.spacing;
     final count = pack.questions.length;
+    // Editing and deleting are off while the pack is uploading.
+    final sharing = context.watch<PacksViewModel>().isSharing(pack.id);
 
     return Card(
       child: Padding(
@@ -215,17 +227,24 @@ class _PackCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Edit',
                   icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => context.push('/packs/edit', extra: pack),
+                  onPressed: sharing
+                      ? null
+                      : () => context.push('/packs/edit', extra: pack),
                 ),
                 IconButton(
                   tooltip: 'Share',
-                  icon: const Icon(Icons.share_outlined),
-                  onPressed: () => _share(context),
+                  icon: sharing
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.share_outlined),
+                  onPressed: sharing ? null : () => _share(context),
                 ),
                 IconButton(
                   tooltip: 'Delete',
                   icon: Icon(Icons.delete_outline, color: context.colors.error),
-                  onPressed: () => _confirmDelete(context),
+                  onPressed: sharing ? null : () => _confirmDelete(context),
                 ),
               ],
             ),
@@ -239,13 +258,13 @@ class _PackCard extends StatelessWidget {
     final vm = context.read<PacksViewModel>();
     final messenger = ScaffoldMessenger.of(context);
 
-    final shared = await vm.publish(pack.id);
+    final problem = await vm.publish(pack.id);
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          shared
+          problem == null
               ? '"${pack.title}" is now shared'
-              : 'Could not share "${pack.title}". Try again.',
+              : '"${pack.title}" was not shared. $problem',
         ),
       ),
     );

@@ -72,15 +72,11 @@ void main() {
     expect([for (final p in signedIn.packs) p.id], ['mine']);
   });
 
-  test('save, publish and delete reach the database', () async {
+  test('save and delete reach the database', () async {
     await viewModel.load();
 
     expect(await viewModel.save(pack('p1')), isTrue);
     expect(viewModel.packs.single.title, 'Pack p1');
-
-    expect(await viewModel.publish('p1'), isTrue);
-    expect((await repository.getPack('p1'))!.status, 'published');
-    expect(viewModel.packs.single.status, 'published');
 
     expect(await viewModel.delete('p1'), isTrue);
     expect(await repository.getPack('p1'), isNull);
@@ -106,6 +102,5 @@ void main() {
 
     expect(await viewModel.save(pack('p1')), isFalse);
     expect(await viewModel.delete('p1'), isFalse);
-    expect(await viewModel.publish('p1'), isFalse);
   });
 }

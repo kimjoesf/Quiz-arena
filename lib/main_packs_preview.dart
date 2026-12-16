@@ -12,6 +12,7 @@ import 'data/repositories/settings_repository.dart';
 import 'features/packs/pack_editor_screen.dart';
 import 'features/packs/packs_screen.dart';
 import 'features/packs/packs_view_model.dart';
+import 'features/packs/shared_packs_screen.dart';
 
 // Runs only the packs screens, so they can be tried while the main app does
 // not compile yet:  flutter run -t lib/main_packs_preview.dart
@@ -47,6 +48,10 @@ class _PacksPreviewAppState extends State<PacksPreviewApp> {
     initialLocation: '/packs',
     routes: [
       GoRoute(path: '/packs', builder: (_, _) => const PacksScreen()),
+      GoRoute(
+        path: '/packs/shared',
+        builder: (_, _) => const SharedPacksScreen(),
+      ),
       GoRoute(
         path: '/packs/edit',
         builder: (_, state) {

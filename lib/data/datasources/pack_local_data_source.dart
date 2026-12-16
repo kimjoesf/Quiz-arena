@@ -22,6 +22,17 @@ class PackLocalDataSource {
     return [for (final row in rows) await _toPack(row)];
   }
 
+  /// Returns published packs made by someone else, kept for offline use.
+  Future<List<QuestionPack>> getDownloadedPacks(String currentPlayerId) async {
+    final rows = await db.query(
+      'question_packs',
+      where: "creator_id != ? AND status = 'published'",
+      whereArgs: [currentPlayerId],
+      orderBy: 'updated_at DESC',
+    );
+    return [for (final row in rows) await _toPack(row)];
+  }
+
   /// Returns the pack with this id and its questions, or null if not found.
   Future<QuestionPack?> getPack(String id) async {
     final rows = await db.query(

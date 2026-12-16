@@ -26,6 +26,32 @@ class Question {
     'difficulty': difficulty,
   };
 
+  /// From an Open Trivia DB result requested with encode=url3986.
+  /// Every text is URL-encoded (e.g. "What%20is..."), so it is decoded here.
+  /// The correct answer is put at a position chosen from the question text,
+  /// so it is not always the last option.
+  factory Question.fromOtdb(
+    Map<String, dynamic> json, {
+    required String categoryId,
+  }) {
+    String decode(Object? value) => Uri.decodeComponent(value as String);
+    final text = decode(json['question']);
+    final correct = decode(json['correct_answer']);
+    final options = [
+      for (final wrong in json['incorrect_answers'] as List) decode(wrong),
+    ];
+    final correctIndex = text.length % (options.length + 1);
+    options.insert(correctIndex, correct);
+    return Question(
+      id: '${categoryId}_${text.hashCode}',
+      text: text,
+      options: options,
+      correctIndex: correctIndex,
+      categoryId: categoryId,
+      difficulty: decode(json['difficulty']),
+    );
+  }
+
   factory Question.fromJson(Map<String, dynamic> json) => Question(
     id: json['id'] as String,
     text: json['text'] as String,

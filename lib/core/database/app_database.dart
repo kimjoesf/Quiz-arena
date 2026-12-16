@@ -12,10 +12,17 @@ class AppDatabase {
     return openDatabase(
       path,
       password: await _getKey(),
-      version: 1,
+      version: 2,
       onConfigure: configure,
       onCreate: createTables,
+      onUpgrade: upgrade,
     );
+  }
+
+  /// Version 2 added the categories cache. Phones that already have
+  /// version 1 only get the new table; their games are kept.
+  static Future<void> upgrade(Database db, int oldVersion, int _) async {
+    if (oldVersion < 2) await _createCategories(db);
   }
 
   /// Returns the encryption key, creating a random one the first time.
@@ -90,6 +97,17 @@ class AppDatabase {
         status TEXT NOT NULL DEFAULT 'pending',
         attempts INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
+      )''');
+
+    await _createCategories(db);
+  }
+
+  /// Cache of the API's category list, so Game Setup works offline.
+  static Future<void> _createCategories(Database db) async {
+    await db.execute('''
+      CREATE TABLE categories (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
       )''');
   }
 }

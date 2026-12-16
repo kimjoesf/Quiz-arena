@@ -1,95 +1,73 @@
 import 'package:flutter/foundation.dart';
 
-import '../../data/models/question.dart';
+import '../../data/models/player_profile.dart';
 import '../../data/models/question_pack.dart';
+import '../../data/repositories/pack_repository.dart';
+import '../../data/repositories/settings_repository.dart';
 
-/// State for the packs list. For now the packs are 3 samples kept in memory.
+/// State for the packs list: the current player's saved packs.
 class PacksViewModel extends ChangeNotifier {
-  /// Stands in for the signed-in user until packs are stored in the cloud.
-  static const currentUserId = 'sample-user';
+  final PackRepository repository;
+  final SettingsRepository settings;
 
-  final List<QuestionPack> _packs = [
-    _samplePack(
-      id: 'sample-1',
-      title: 'World capitals',
-      description: 'How well do you know the capital cities of the world?',
-      status: 'published',
-      questionCount: 10,
-      updatedAt: DateTime.utc(2026, 12, 10, 9),
-    ),
-    _samplePack(
-      id: 'sample-2',
-      title: 'Movie night',
-      description: 'Quotes, actors and directors from famous films.',
-      status: 'draft',
-      questionCount: 6,
-      updatedAt: DateTime.utc(2026, 12, 12, 18),
-    ),
-    _samplePack(
-      id: 'sample-3',
-      title: 'Flutter basics',
-      description: 'Widgets, state and navigation for the mobile course.',
-      status: 'draft',
-      questionCount: 8,
-      updatedAt: DateTime.utc(2026, 12, 14, 20),
-    ),
-  ];
+  PacksViewModel(this.repository, this.settings);
+
+  bool isLoading = true;
+  String? errorMessage; // set when the packs could not be read
+  List<QuestionPack> _packs = [];
 
   List<QuestionPack> get packs => List.unmodifiable(_packs);
 
   bool get isEmpty => _packs.isEmpty;
 
-  /// Adds a new pack, or replaces the one with the same id.
-  void save(QuestionPack pack) {
-    final index = _packs.indexWhere((p) => p.id == pack.id);
-    if (index == -1) {
-      _packs.add(pack);
-    } else {
-      _packs[index] = pack;
+  /// Whose packs these are. Before sign-in this is the guest.
+  String get currentPlayerId =>
+      settings.currentPlayerId ?? PlayerProfile.guestId;
+
+  /// Reads the packs, showing the spinner meanwhile. Also used by "Retry".
+  Future<void> load() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    await _refresh();
+  }
+
+  /// Adds or updates a pack. Returns false if it could not be saved.
+  Future<bool> save(QuestionPack pack) =>
+      _change(() => repository.savePack(pack));
+
+  /// Returns false if the pack could not be deleted.
+  Future<bool> delete(String id) => _change(() => repository.deletePack(id));
+
+  /// Shares a pack by marking it as published. Returns false on failure.
+  Future<bool> publish(String id) => _change(() async {
+    final pack = _packs.firstWhere((p) => p.id == id);
+    await repository.savePack(
+      pack.copyWith(status: 'published', updatedAt: DateTime.now().toUtc()),
+    );
+  });
+
+  /// Runs one write, then reads the list again so it matches the database.
+  Future<bool> _change(Future<void> Function() write) async {
+    try {
+      await write();
+    } catch (error) {
+      debugPrint('Could not change packs: $error');
+      return false;
     }
-    notifyListeners();
+    await _refresh();
+    return true;
   }
 
-  void delete(String id) {
-    _packs.removeWhere((p) => p.id == id);
+  Future<void> _refresh() async {
+    try {
+      _packs = await repository.getPacks(currentPlayerId);
+      errorMessage = null;
+    } catch (error) {
+      debugPrint('Could not load packs: $error');
+      errorMessage = 'Your packs could not be loaded.';
+    }
+    isLoading = false;
     notifyListeners();
-  }
-
-  /// Shares a pack by marking it as published.
-  void publish(String id) {
-    final index = _packs.indexWhere((p) => p.id == id);
-    if (index == -1) return;
-    _packs[index] = _packs[index].copyWith(
-      status: 'published',
-      updatedAt: DateTime.now().toUtc(),
-    );
-    notifyListeners();
-  }
-
-  static QuestionPack _samplePack({
-    required String id,
-    required String title,
-    required String description,
-    required String status,
-    required int questionCount,
-    required DateTime updatedAt,
-  }) {
-    return QuestionPack(
-      id: id,
-      title: title,
-      description: description,
-      creatorId: currentUserId,
-      status: status,
-      updatedAt: updatedAt,
-      questions: List.generate(
-        questionCount,
-        (i) => Question(
-          id: '$id-q$i',
-          text: 'Sample question ${i + 1}',
-          options: const ['Option A', 'Option B', 'Option C', 'Option D'],
-          correctIndex: 0,
-        ),
-      ),
-    );
   }
 }

@@ -59,6 +59,7 @@ class PackEditorViewModel extends ChangeNotifier {
   final TextEditingController description;
   final List<QuestionDraft> _questions;
   bool _submitted = false;
+  bool _saving = false;
 
   PackEditorViewModel(this.original)
     : title = TextEditingController(text: original?.title),
@@ -74,6 +75,14 @@ class PackEditorViewModel extends ChangeNotifier {
   bool get hasValidCount =>
       _questions.length >= Validators.packMinQuestions &&
       _questions.length <= Validators.packMaxQuestions;
+
+  /// True while the pack is being written to the database.
+  bool get isSaving => _saving;
+
+  set isSaving(bool value) {
+    _saving = value;
+    notifyListeners();
+  }
 
   // Errors stay hidden until the first save attempt.
   bool get showErrors => _submitted;

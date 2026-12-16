@@ -126,7 +126,10 @@ class FirestoreDataSource implements CloudDataSource {
           challenges.add(Challenge.fromJson(d.id, d.data()));
         }
 
-        challenges.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final oldest = DateTime(2000);
+        challenges.sort(
+          (a, b) => (b.createdAt ?? oldest).compareTo(a.createdAt ?? oldest),
+        );
 
         return challenges;
       });

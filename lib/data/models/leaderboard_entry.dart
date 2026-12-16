@@ -16,6 +16,16 @@ class LeaderboardEntry {
     required this.accuracy,
     required this.gamesPlayed,
   });
+
+  /// A Firestore document in leaderboards/{period}/entries/{playerId}.
+  factory LeaderboardEntry.fromJson(String id, Map<String, dynamic> json) =>
+      LeaderboardEntry(
+        playerId: id,
+        nickname: json['nickname'] as String? ?? '',
+        points: (json['score'] as num?)?.toInt() ?? 0,
+        accuracy: (json['accuracy'] as num?)?.toInt() ?? 0,
+        gamesPlayed: (json['gamesPlayed'] as num?)?.toInt() ?? 0,
+      );
 }
 
 /// A leaderboard entry together with its position (1 = first place).

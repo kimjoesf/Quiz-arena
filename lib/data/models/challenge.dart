@@ -23,6 +23,33 @@ class ChallengeQuestion {
   });
 }
 
+/// One player's finished attempt at a challenge
+/// (Firestore: challenges/{id}/results/{playerId}). Only the first counts.
+class ChallengeResult {
+  final String playerId;
+  final int score;
+  final int timeMs;
+
+  const ChallengeResult({
+    required this.playerId,
+    required this.score,
+    required this.timeMs,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'playerId': playerId,
+    'score': score,
+    'timeMs': timeMs,
+  };
+
+  factory ChallengeResult.fromJson(Map<String, dynamic> json) =>
+      ChallengeResult(
+        playerId: json['playerId'] as String,
+        score: (json['score'] as num).toInt(),
+        timeMs: (json['timeMs'] as num).toInt(),
+      );
+}
+
 /// A friend challenge: both players answer the same question set.
 /// Scores and times are null until the attempt has been completed.
 class Challenge {
@@ -38,6 +65,30 @@ class Challenge {
   final int? myTimeMs;
   final int? opponentTimeMs;
   final List<ChallengeQuestion> questions;
+  final DateTime? createdAt; // set for challenges read from Firestore
+
+  /// The challenge document in Firestore (challenges/{id}).
+  Map<String, dynamic> toJson() => {
+    'opponentName': opponentName,
+    'category': category,
+    'difficulty': difficulty,
+    'questionCount': questionCount,
+    'status': status.name,
+    'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
+  };
+
+  factory Challenge.fromJson(String id, Map<String, dynamic> json) => Challenge(
+    id: id,
+    direction: ChallengeDirection.received,
+    opponentName: json['opponentName'] as String? ?? '',
+    category: json['category'] as String? ?? '',
+    difficulty: json['difficulty'] as String? ?? 'medium',
+    questionCount: (json['questionCount'] as num?)?.toInt() ?? 0,
+    status: ChallengeStatus.values.byName(
+      json['status'] as String? ?? 'pending',
+    ),
+    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+  );
 
   const Challenge({
     required this.id,
@@ -52,6 +103,7 @@ class Challenge {
     this.myTimeMs,
     this.opponentTimeMs,
     this.questions = const [],
+    this.createdAt,
   });
 
   bool get hasMyResult => myScore != null;
@@ -74,5 +126,6 @@ class Challenge {
     myTimeMs: myTimeMs ?? this.myTimeMs,
     opponentTimeMs: opponentTimeMs,
     questions: questions ?? this.questions,
+    createdAt: createdAt,
   );
 }

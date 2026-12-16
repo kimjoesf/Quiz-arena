@@ -1,28 +1,41 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/errors/app_exception.dart';
+import '../../data/repositories/category_repository.dart';
 import 'quiz_config.dart';
 
-// Local state for the MS1 layout. No network or challenge creation is performed.
+// State of the Game Setup screen. The categories come from the Open Trivia DB
+// API through CategoryRepository (with the SQLite copy when offline).
 class SetupViewModel extends ChangeNotifier {
-  SetupViewModel({required this.mode});
+  SetupViewModel({required this.mode, required this.categoryRepository});
   final QuizMode mode;
-  final categories = const [
-    PreviewCategory('9', 'General Knowledge'),
-    PreviewCategory('17', 'Science & Nature'),
-    PreviewCategory('18', 'Computers'),
-    PreviewCategory('21', 'Sports'),
-    PreviewCategory('22', 'Geography'),
-    PreviewCategory('23', 'History'),
-    PreviewCategory('11', 'Film'),
-    PreviewCategory('12', 'Music'),
-  ];
+  final CategoryRepository categoryRepository;
+
+  List<PreviewCategory> categories = [];
+  bool loadingCategories = true;
+  String? error;
+
+  /// Loads the category list (called once when the screen opens).
+  Future<void> loadCategories() async {
+    loadingCategories = true;
+    error = null;
+    notifyListeners();
+    try {
+      final list = await categoryRepository.getCategories();
+      categories = [for (final c in list) PreviewCategory(c.id, c.name)];
+    } on AppException catch (e) {
+      error = e.message;
+    }
+    loadingCategories = false;
+    notifyListeners();
+  }
+
   PreviewCategory? selected;
   String difficulty = 'medium';
   int amount = 10;
   String search = '';
   String opponent = '';
   final names = ['', ''];
-  String? get error => null;
   bool get starting => false;
   Duration get estimatedDuration => Duration(seconds: 20 * amount);
   List<PreviewCategory> get filtered => categories

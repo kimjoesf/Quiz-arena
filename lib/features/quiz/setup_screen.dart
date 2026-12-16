@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/repositories/category_repository.dart';
 import 'preview/preview_widgets.dart';
 import 'quiz_config.dart';
 import 'setup_view_model.dart';
@@ -21,7 +22,10 @@ class SetupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => SetupViewModel(mode: mode),
+    create: (context) => SetupViewModel(
+      mode: mode,
+      categoryRepository: context.read<CategoryRepository>(),
+    )..loadCategories(),
     child: _SetupView(mode: mode, onStart: onStart),
   );
 }
@@ -107,22 +111,25 @@ class _CategoryPicker extends StatelessWidget {
           onChanged: vm.setSearch,
         ),
         SizedBox(height: s.sm),
-        Expanded(
-          child: GridView.builder(
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 220,
-              mainAxisExtent: 72,
-              mainAxisSpacing: s.sm,
-              crossAxisSpacing: s.sm,
-            ),
-            itemCount: categories.length,
-            itemBuilder: (context, i) => _CategoryCard(
-              category: categories[i],
-              selected: vm.selected?.id == categories[i].id,
-              onTap: () => vm.select(categories[i]),
+        if (vm.loadingCategories)
+          const Expanded(child: Center(child: CircularProgressIndicator()))
+        else
+          Expanded(
+            child: GridView.builder(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 220,
+                mainAxisExtent: 72,
+                mainAxisSpacing: s.sm,
+                crossAxisSpacing: s.sm,
+              ),
+              itemCount: categories.length,
+              itemBuilder: (context, i) => _CategoryCard(
+                category: categories[i],
+                selected: vm.selected?.id == categories[i].id,
+                onTap: () => vm.select(categories[i]),
+              ),
             ),
           ),
-        ),
       ],
     );
   }

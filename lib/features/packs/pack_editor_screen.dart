@@ -28,18 +28,30 @@ class PackEditorScreen extends StatelessWidget {
 class _EditorView extends StatelessWidget {
   const _EditorView();
 
-  void _save(BuildContext context) {
+  Future<void> _save(BuildContext context) async {
     final editor = context.read<PackEditorViewModel>();
     final packs = context.read<PacksViewModel>();
     final messenger = ScaffoldMessenger.of(context);
 
-    final pack = editor.submit(creatorId: PacksViewModel.currentUserId);
+    final pack = editor.submit(creatorId: packs.currentPlayerId);
     messenger.hideCurrentSnackBar();
     if (pack == null) {
       messenger.showSnackBar(SnackBar(content: Text(editor.formError!)));
       return;
     }
-    packs.save(pack);
+
+    editor.isSaving = true;
+    final saved = await packs.save(pack);
+    // The screen may be gone, for example after being signed out.
+    if (!context.mounted) return;
+    if (!saved) {
+      // Stay here, so nothing the user typed is lost.
+      editor.isSaving = false;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save the pack. Try again.')),
+      );
+      return;
+    }
     messenger.showSnackBar(SnackBar(content: Text('"${pack.title}" saved')));
     context.pop();
   }
@@ -50,47 +62,56 @@ class _EditorView extends StatelessWidget {
     final space = context.spacing;
     final wide = context.isWide;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(vm.original == null ? 'New pack' : 'Edit pack'),
-        actions: [
-          TextButton(
-            onPressed: () => _save(context),
-            child: const Text('Save'),
-          ),
-          SizedBox(width: space.sm),
-        ],
-      ),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: wide ? space.maxWideWidth : space.maxContentWidth,
+    // Leaving in the middle of a save is blocked.
+    return PopScope(
+      canPop: !vm.isSaving,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(vm.original == null ? 'New pack' : 'Edit pack'),
+          actions: [
+            TextButton(
+              onPressed: vm.isSaving ? null : () => _save(context),
+              child: vm.isSaving
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save'),
             ),
-            // Not a lazy list: every field stays built while scrolling.
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(space.md),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  // Details beside questions when wide, above them on a phone.
-                  // The widgets are the same in both, so focus is kept.
-                  final free = constraints.maxWidth - space.md;
-                  return Wrap(
-                    spacing: space.md,
-                    runSpacing: space.lg,
-                    children: [
-                      SizedBox(
-                        width: wide ? free * 0.4 : constraints.maxWidth,
-                        child: const _Details(),
-                      ),
-                      SizedBox(
-                        width: wide ? free * 0.6 : constraints.maxWidth,
-                        child: const _Questions(),
-                      ),
-                    ],
-                  );
-                },
+            SizedBox(width: space.sm),
+          ],
+        ),
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: wide ? space.maxWideWidth : space.maxContentWidth,
+              ),
+              // Not a lazy list: every field stays built while scrolling.
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(space.md),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Details beside questions when wide, above them on a phone.
+                    // The widgets are the same in both, so focus is kept.
+                    final free = constraints.maxWidth - space.md;
+                    return Wrap(
+                      spacing: space.md,
+                      runSpacing: space.lg,
+                      children: [
+                        SizedBox(
+                          width: wide ? free * 0.4 : constraints.maxWidth,
+                          child: const _Details(),
+                        ),
+                        SizedBox(
+                          width: wide ? free * 0.6 : constraints.maxWidth,
+                          child: const _Questions(),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),

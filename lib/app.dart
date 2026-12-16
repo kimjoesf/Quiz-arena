@@ -31,6 +31,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     widget.deps.matches,
     widget.deps.settings,
   )..load();
+<<<<<<< HEAD
   late final PacksViewModel _packs = PacksViewModel();
   late final AuthViewModel _auth = AuthViewModel(widget.deps.auth);
   late final GoRouter _router = createRouter(_auth);
@@ -46,6 +47,13 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _home.load();
     _profile.load();
   }
+=======
+  late final PacksViewModel _packs = PacksViewModel(
+    widget.deps.packs,
+    widget.deps.settings,
+  )..load();
+  late final GoRouter _router = createRouter();
+>>>>>>> origin/main
 
   @override
   void dispose() {
@@ -64,8 +72,12 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     providers: [
       Provider.value(value: widget.deps.settings),
       Provider.value(value: widget.deps.matches),
+<<<<<<< HEAD
       Provider.value(value: widget.deps.categories),
       ChangeNotifierProvider.value(value: _auth),
+=======
+      Provider.value(value: widget.deps.packs),
+>>>>>>> origin/main
       Provider.value(value: widget.deps.challenges),
       Provider.value(value: widget.deps.leaderboards),
       ChangeNotifierProvider.value(value: _settings),

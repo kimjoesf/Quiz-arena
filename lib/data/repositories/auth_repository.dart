@@ -4,6 +4,7 @@ import '../../domain/validators.dart';
 import '../datasources/cloud_data_source.dart';
 import '../datasources/firebase_auth_source.dart';
 import '../datasources/match_local_data_source.dart';
+import '../models/player.dart';
 import '../models/player_profile.dart';
 import 'settings_repository.dart';
 
@@ -32,12 +33,10 @@ class AuthRepository {
   Future<PlayerProfile?> restoreSession() async {
     final user = _auth?.currentUser;
     if (user != null) {
-      return await _local.getPlayer(user.uid) ??
-          await _loadCloudProfile(user.uid);
+      return await _readLocal(user.uid) ?? await _loadCloudProfile(user.uid);
     }
     if (_settings.isGuest) {
-      return await _local.getPlayer(PlayerProfile.guestId) ??
-          await _saveGuest();
+      return await _readLocal(PlayerProfile.guestId) ?? await _saveGuest();
     }
     return null;
   }
@@ -45,8 +44,7 @@ class AuthRepository {
   Future<PlayerProfile> signIn(String email, String password) async {
     // final source = _requireCloud();
     final user = await source.signIn(email, password);
-    return await _local.getPlayer(user.uid) ??
-        await _loadCloudProfile(user.uid);
+    return await _readLocal(user.uid) ?? await _loadCloudProfile(user.uid);
   }
 
   Future<PlayerProfile> register({
@@ -73,14 +71,14 @@ class AuthRepository {
       await _rollbackNewAccount();
       rethrow;
     }
-    await _local.savePlayer(profile);
+    await _saveLocal(profile);
     await _settings.setGuest(false);
     return profile;
   }
 
   Future<PlayerProfile> continueAsGuest() async {
     await _settings.setGuest(true);
-    return await _local.getPlayer(PlayerProfile.guestId) ?? await _saveGuest();
+    return await _readLocal(PlayerProfile.guestId) ?? await _saveGuest();
   }
 
   Future<void> sendPasswordReset(String email) {
@@ -124,8 +122,43 @@ class AuthRepository {
   Future<PlayerProfile> _saveGuest() async {
     // this is just a named constructor to create a guest profile with default values.
     final guest = PlayerProfile.guest();
-    await _local.savePlayer(guest);
+    await _saveLocal(guest);
     return guest;
+  }
+
+  // The cloud uses PlayerProfile (with email and role); the local players
+  // table stores Member 5's Player. These two helpers convert between them
+  // and remember who is playing, so Home and Profile load the right player.
+  Future<PlayerProfile?> _readLocal(String id) async {
+    final p = await _local.getPlayer(id);
+    if (p == null) return null;
+    await _settings.setCurrentPlayerId(p.id);
+    return PlayerProfile(
+      id: p.id,
+      nickname: p.nickname,
+      email: '',
+      createdAt: DateTime.now(),
+      xp: p.xp,
+      level: p.level,
+      currentStreak: p.currentStreak,
+      longestStreak: p.longestStreak,
+      lastPlayedOn: p.lastPlayedDate?.toIso8601String(),
+    );
+  }
+
+  Future<void> _saveLocal(PlayerProfile p) async {
+    await _local.savePlayer(
+      Player(
+        id: p.id,
+        nickname: p.nickname,
+        xp: p.xp,
+        level: p.level,
+        currentStreak: p.currentStreak,
+        longestStreak: p.longestStreak,
+        lastPlayedDate: DateTime.tryParse(p.lastPlayedOn ?? ''),
+      ),
+    );
+    await _settings.setCurrentPlayerId(p.id);
   }
 
   Future<PlayerProfile> _loadCloudProfile(String uid) async {
@@ -138,7 +171,7 @@ class AuthRepository {
       );
     }
 
-    await _local.savePlayer(remote);
+    await _saveLocal(remote);
     return remote;
   }
 }

@@ -8,16 +8,24 @@ import '../../domain/game_rules.dart';
 import '../../domain/game_session.dart';
 import 'quiz_config.dart';
 import 'quiz_result.dart';
+import 'quiz_match_saver.dart';
+import '../../domain/validators.dart';
 
 class QuizViewModel extends ChangeNotifier {
   QuizViewModel({
     required this.config,
     required this.questions,
     this.rules = const GameRules(),
+    this.saver,
   });
   final QuizConfig config;
   final QuizQuestionRepository questions;
   final GameRules rules;
+  final QuizMatchSaver? saver;
+  Future<void> saveResult() async {
+    if (result != null) await saver?.save(result!);
+  }
+
   GameSession? session;
   bool loading = true;
   String? error;
@@ -55,6 +63,7 @@ class QuizViewModel extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      await saver?.checkCanPlay(config);
       final list = config.questions.isNotEmpty
           ? config.questions
           : await questions.load(
@@ -67,6 +76,10 @@ class QuizViewModel extends ChangeNotifier {
       if (config.mode == QuizMode.passPlay &&
           (config.playerNames.length < 2 || config.playerNames.length > 4)) {
         throw const AppException('Pass & Play needs 2-4 players.');
+      }
+      if (config.mode == QuizMode.passPlay &&
+          Validators.playerNames(config.playerNames) != null) {
+        throw const AppException('Enter 2-4 different player names.');
       }
       _players.clear();
       _playerIndex = 0;
@@ -111,7 +124,13 @@ class QuizViewModel extends ChangeNotifier {
 
   void answer(int? index, {bool timeout = false}) {
     if (_disposed || loading || paused || handover || session == null) return;
-    if (session!.answer(index, remaining, timeout: timeout)) {
+    final left = remaining;
+    final expired = left == Duration.zero;
+    if (session!.answer(
+      expired ? null : index,
+      left,
+      timeout: timeout || expired,
+    )) {
       _stopTimer();
       notifyListeners();
     }
@@ -119,11 +138,19 @@ class QuizViewModel extends ChangeNotifier {
 
   void useFiftyFifty() {
     if (paused || handover || session == null || loading) return;
+    if (remaining == Duration.zero) {
+      answer(null, timeout: true);
+      return;
+    }
     if (session!.useFiftyFifty()) notifyListeners();
   }
 
   void skip() {
     if (paused || handover || session == null || loading) return;
+    if (remaining == Duration.zero) {
+      answer(null, timeout: true);
+      return;
+    }
     if (session!.skip(remaining)) {
       _stopTimer();
       notifyListeners();
@@ -135,8 +162,9 @@ class QuizViewModel extends ChangeNotifier {
         paused ||
         handover ||
         !session!.isAnswered ||
-        result != null)
+        result != null) {
       return;
+    }
     session!.next();
     if (session!.state == GameState.finished) {
       _stopTimer();

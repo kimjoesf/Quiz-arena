@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+
+import '../quiz/quiz_config.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/models/question_pack.dart';
@@ -135,6 +138,13 @@ class _SharedCard extends StatelessWidget {
               ),
             ),
             SizedBox(height: space.sm),
+            if (saved && pack.questions.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () =>
+                    context.push('/quiz', extra: QuizConfig.fromPack(pack)),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Play pack'),
+              ),
             if (saved)
               Text(
                 '${pack.questions.length} questions',

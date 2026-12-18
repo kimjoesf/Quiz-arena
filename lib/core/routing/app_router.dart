@@ -86,10 +86,8 @@ GoRouter createRouter(AuthViewModel auth) => GoRouter(
         final config = state.extra! as QuizConfig;
         return QuizScreen(
           config: config,
-          onResults: (result) => context.pushReplacement(
-            '/results',
-            extra: result,
-          ),
+          onResults: (result) =>
+              context.pushReplacement('/results', extra: result),
         );
       },
     ),

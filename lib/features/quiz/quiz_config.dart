@@ -1,5 +1,6 @@
 import '../../data/models/category.dart';
 import '../../data/models/question.dart';
+import '../../data/models/question_pack.dart';
 
 enum QuizMode { solo, daily, passPlay, pack, challenge }
 
@@ -20,6 +21,14 @@ class QuizConfig {
     this.challengeId,
     this.dailyDate,
   });
+  factory QuizConfig.fromPack(QuestionPack pack) => QuizConfig(
+    mode: QuizMode.pack,
+    category: Category(id: 'pack', name: pack.title),
+    difficulty: 'custom',
+    amount: pack.questions.length,
+    packId: pack.id,
+    questions: List.unmodifiable(pack.questions),
+  );
   final QuizMode mode;
   final Category category;
   final String difficulty;

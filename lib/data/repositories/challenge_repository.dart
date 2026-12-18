@@ -1,4 +1,5 @@
 import '../models/question.dart';
+
 import 'package:uuid/uuid.dart';
 
 import '../../core/rules/competition_rules.dart';
@@ -14,7 +15,12 @@ class ChallengeRepository {
     : _challenges = List.of(seed ?? MockCompetitionData.challenges);
 
   final List<Challenge> _challenges;
-  final Future<List<Question>> Function(String category, String difficulty, int amount)? loadQuestions;
+  final Future<List<Question>> Function(
+    String category,
+    String difficulty,
+    int amount,
+  )?
+  loadQuestions;
   static const _uuid = Uuid();
 
   Future<List<Challenge>> fetchAll() async => List.unmodifiable(_challenges);
@@ -48,7 +54,9 @@ class ChallengeRepository {
     final countError = ChallengeRules.validateQuestionCount(questionCount);
     if (countError != null) throw ArgumentError(countError);
 
-    final playable = await loadQuestions?.call(category, difficulty, questionCount) ?? <Question>[];
+    final playable =
+        await loadQuestions?.call(category, difficulty, questionCount) ??
+        <Question>[];
     final challenge = Challenge(
       playableQuestions: List.unmodifiable(playable),
       createdAt: DateTime.now(),

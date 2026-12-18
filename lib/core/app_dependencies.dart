@@ -55,7 +55,10 @@ class AppDependencies {
     final firebaseReady = await _startFirebase();
 
     final questions = QuizQuestionRepository(OtdbApi(dio));
-    final categories = CategoryRepository(OtdbApi(dio), CategoryLocalDataSource(db));
+    final categories = CategoryRepository(
+      OtdbApi(dio),
+      CategoryLocalDataSource(db),
+    );
     return AppDependencies(
       speech: SpeechService(),
       settings: settings,
@@ -70,11 +73,22 @@ class AppDependencies {
       categories: categories,
       packs: PackRepository(PackLocalDataSource(db)),
       // Member 4's competition screens still use their sample data.
-      challenges: ChallengeRepository(loadQuestions: (name, difficulty, amount) async {
-        final list = await categories.getCategories();
-        final category = list.firstWhere((c) => c.name == name || c.name.startsWith('$name ') || c.name.startsWith('$name:'));
-        return questions.load(categoryId: category.id, difficulty: difficulty, amount: amount);
-      }),
+      challenges: ChallengeRepository(
+        loadQuestions: (name, difficulty, amount) async {
+          final list = await categories.getCategories();
+          final category = list.firstWhere(
+            (c) =>
+                c.name == name ||
+                c.name.startsWith('$name ') ||
+                c.name.startsWith('$name:'),
+          );
+          return questions.load(
+            categoryId: category.id,
+            difficulty: difficulty,
+            amount: amount,
+          );
+        },
+      ),
       leaderboards: LeaderboardRepository(),
     );
   }

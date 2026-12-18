@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import '../../core/errors/app_exception.dart';
 import '../../data/repositories/category_repository.dart';
@@ -62,8 +62,9 @@ class SetupViewModel extends ChangeNotifier {
 
   String? get validationError {
     if (selected == null) return 'Choose a category';
-    if (!['easy', 'medium', 'hard'].contains(difficulty))
+    if (!['easy', 'medium', 'hard'].contains(difficulty)) {
       return 'Choose a difficulty';
+    }
     if (amount < 5 || amount > 50) return 'Choose 5-50 questions';
     if (mode == QuizMode.passPlay) return Validators.playerNames(names);
     if (mode == QuizMode.challenge) return Validators.nickname(opponent);

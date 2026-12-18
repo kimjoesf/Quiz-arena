@@ -19,8 +19,9 @@ class GameSession {
   bool skipUsed = false;
   final Set<int> hiddenOptions = {};
   bool useFiftyFifty({Random? random}) {
-    if (state != GameState.playing || isAnswered || fiftyFiftyUsed)
+    if (state != GameState.playing || isAnswered || fiftyFiftyUsed) {
       return false;
+    }
     final wrong = [
       for (var i = 0; i < 4; i++)
         if (i != current.correctIndex) i,
@@ -45,8 +46,9 @@ class GameSession {
   Question get current => questions[index];
   int get score => _answers.fold(0, (total, a) => total + a.points);
   void start() {
-    if (state != GameState.setup || questions.isEmpty)
+    if (state != GameState.setup || questions.isEmpty) {
       throw StateError('Cannot start this game');
+    }
     state = GameState.playing;
   }
 
@@ -58,8 +60,9 @@ class GameSession {
   }) {
     if (state != GameState.playing || isAnswered) return false;
     if (selected != null &&
-        (selected < 0 || selected >= current.options.length))
+        (selected < 0 || selected >= current.options.length)) {
       return false;
+    }
     if (selected != null && hiddenOptions.contains(selected)) return false;
     final correct = selected != null && selected == current.correctIndex;
     final safeRemaining = Duration(

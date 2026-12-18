@@ -1,4 +1,5 @@
 import 'question.dart';
+
 /// Whether this player sent the challenge or received it from a friend.
 enum ChallengeDirection { received, sent }
 
@@ -90,7 +91,10 @@ class Challenge {
     status: ChallengeStatus.values.byName(
       json['status'] as String? ?? 'pending',
     ),
-    playableQuestions: [for (final q in (json['playableQuestions'] as List? ?? [])) Question.fromJson(Map<String, dynamic>.from(q as Map))],
+    playableQuestions: [
+      for (final q in (json['playableQuestions'] as List? ?? []))
+        Question.fromJson(Map<String, dynamic>.from(q as Map)),
+    ],
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
   );
 

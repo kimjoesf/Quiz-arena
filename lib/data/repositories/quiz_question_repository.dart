@@ -12,22 +12,25 @@ class QuizQuestionRepository {
     required String difficulty,
     required int amount,
   }) async {
-    if (amount < 5 || amount > 50)
+    if (amount < 5 || amount > 50) {
       throw const AppException('Choose 5-50 questions.');
+    }
     final questions = await api.fetchQuestions(
       categoryId: categoryId,
       difficulty: difficulty,
       amount: amount,
     );
-    if (questions.length != amount)
+    if (questions.length != amount) {
       throw const AppException('Not enough questions. Try a smaller quiz.');
+    }
     validate(questions);
     return List.unmodifiable(questions);
   }
 
   static void validate(List<Question> questions) {
-    if (questions.isEmpty)
+    if (questions.isEmpty) {
       throw const AppException('There are no questions to play.');
+    }
     for (final q in questions) {
       if (q.text.trim().isEmpty ||
           q.options.length != 4 ||

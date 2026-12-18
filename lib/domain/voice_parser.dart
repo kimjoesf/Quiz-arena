@@ -3,22 +3,38 @@
 class VoiceParser {
   VoiceParser._();
 
-  static String _normalize(String text) => text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  static String _normalize(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 
   // Match exact visible text or a full option phrase. Ambiguous input is ignored.
-  static int? matchAnswer(String spoken, List<String> options, {Set<int> hidden = const {}}) {
+  static int? matchAnswer(
+    String spoken,
+    List<String> options, {
+    Set<int> hidden = const {},
+  }) {
     final text = _normalize(spoken);
     if (text.isEmpty) return null;
     final matches = <int>{};
     const labels = [
-      ['a','1','one','first'], ['b','2','two','second'],
-      ['c','3','three','third'], ['d','4','four','fourth'],
+      ['a', '1', 'one', 'first'],
+      ['b', '2', 'two', 'second'],
+      ['c', '3', 'three', 'third'],
+      ['d', '4', 'four', 'fourth'],
     ];
     for (var i = 0; i < options.length && i < 4; i++) {
       if (hidden.contains(i)) continue;
       if (_normalize(options[i]) == text) matches.add(i);
       for (final label in labels[i]) {
-        if (text == label || text == 'option $label' || text == 'answer $label' || text == 'the $label answer' || text == 'the $label option') matches.add(i);
+        if (text == label ||
+            text == 'option $label' ||
+            text == 'answer $label' ||
+            text == 'the $label answer' ||
+            text == 'the $label option') {
+          matches.add(i);
+        }
       }
     }
     return matches.length == 1 ? matches.first : null;

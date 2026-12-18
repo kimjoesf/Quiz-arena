@@ -10,6 +10,7 @@ import 'quiz_result.dart';
 import 'quiz_view_model.dart';
 import 'quiz_match_saver.dart';
 import '../../core/services/speech_service.dart';
+import '../../domain/voice_parser.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../auth/auth_view_model.dart';
 import '../home/home_view_model.dart';
@@ -31,6 +32,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   late final QuizMatchSaver saver;
   late final SpeechService speech;
   String? voiceMessage;
+  bool listening = false;
   int _speechGeneration = 0;
   bool _resumeAfterLifecycle = false;
   bool _leaving = false;
@@ -165,6 +167,20 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     }
     final available = await speech.speak(text.toString());
     if (mounted && generation == _speechGeneration && !available) setState(() => voiceMessage = 'Read aloud is not available on this device.');
+  }
+  Future<void> answerByVoice() async {
+    final session = vm.session;
+    if (listening || session == null || session.isAnswered || vm.paused || vm.handover || vm.loading) return;
+    final generation = ++_speechGeneration;
+    final index = session.index;
+    setState(() { listening = true; voiceMessage = 'Listening...'; });
+    final spoken = await speech.listen();
+    if (!mounted) return;
+    setState(() => listening = false);
+    if (generation != _speechGeneration || vm.session != session || session.index != index || session.isAnswered || vm.paused) return;
+    final answer = spoken == null ? null : VoiceParser.matchAnswer(spoken, session.current.options, hidden: session.hiddenOptions);
+    if (answer == null) { setState(() => voiceMessage = 'No clear answer heard. Try again or tap an option.'); }
+    else { setState(() => voiceMessage = spoken); vm.answer(answer); }
   }
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -351,6 +367,9 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                           ),
                           SizedBox(height: s.md),
                           IconButton(tooltip: 'Read question aloud', onPressed: readQuestion, icon: const Icon(Icons.volume_up)),
+              if (context.read<SettingsRepository>().getSwitch(SettingKeys.voiceAnswers)) IconButton(
+                tooltip: 'Answer by voice', onPressed: listening || session.isAnswered ? null : answerByVoice,
+                icon: Icon(listening ? Icons.hearing : Icons.mic)),
               if (voiceMessage != null) Text(voiceMessage!),
               if (completionError != null)
                             Text(

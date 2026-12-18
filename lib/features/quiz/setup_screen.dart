@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/repositories/category_repository.dart';
-import 'preview/preview_widgets.dart';
+import '../shared/widgets.dart';
 import 'quiz_config.dart';
 import '../../data/models/category.dart';
 import 'setup_view_model.dart';
@@ -64,7 +64,7 @@ class _SetupView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(_title),
-        actions: const [PreviewVoiceButton()],
+        actions: const [VoiceCommandButton()],
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(s.md),

@@ -3,8 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/repositories/category_repository.dart';
-import 'preview/preview_widgets.dart';
+import '../shared/widgets.dart';
 import 'quiz_config.dart';
+import '../../data/models/category.dart';
 import 'setup_view_model.dart';
 
 const double _categoryPickerHeight = 300;
@@ -38,6 +39,7 @@ class _SetupView extends StatelessWidget {
   String get _title => switch (mode) {
     QuizMode.passPlay => 'Pass & Play',
     QuizMode.challenge => 'Challenge a Friend',
+    QuizMode.daily => 'Daily Quiz',
     _ => 'Solo Quiz',
   };
 
@@ -62,7 +64,7 @@ class _SetupView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(_title),
-        actions: const [PreviewVoiceButton()],
+        actions: const [VoiceCommandButton()],
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(s.md),
@@ -113,6 +115,22 @@ class _CategoryPicker extends StatelessWidget {
         SizedBox(height: s.sm),
         if (vm.loadingCategories)
           const Expanded(child: Center(child: CircularProgressIndicator()))
+        else if (categories.isEmpty)
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(vm.error ?? 'No matching categories'),
+                  if (vm.error != null)
+                    TextButton(
+                      onPressed: vm.loadCategories,
+                      child: const Text('Retry'),
+                    ),
+                ],
+              ),
+            ),
+          )
         else
           Expanded(
             child: GridView.builder(
@@ -141,7 +159,7 @@ class _CategoryCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
   });
-  final PreviewCategory category;
+  final Category category;
   final bool selected;
   final VoidCallback onTap;
 
@@ -256,7 +274,9 @@ class _ConfigPanel extends StatelessWidget {
               ),
           ],
           selected: {vm.difficulty},
-          onSelectionChanged: (v) => vm.setDifficulty(v.first),
+          onSelectionChanged: mode == QuizMode.daily
+              ? null
+              : (v) => vm.setDifficulty(v.first),
         ),
         SizedBox(height: s.md),
         Text('Number of questions', style: context.text.titleMedium),
@@ -267,7 +287,9 @@ class _ConfigPanel extends StatelessWidget {
               ButtonSegment(value: n, label: Text('$n')),
           ],
           selected: {vm.amount},
-          onSelectionChanged: (v) => vm.setAmount(v.first),
+          onSelectionChanged: mode == QuizMode.daily
+              ? null
+              : (v) => vm.setAmount(v.first),
         ),
         SizedBox(height: s.md),
         Card(

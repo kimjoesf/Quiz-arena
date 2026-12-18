@@ -1,3 +1,5 @@
+import '../models/question.dart';
+
 import 'package:uuid/uuid.dart';
 
 import '../../core/rules/competition_rules.dart';
@@ -9,10 +11,16 @@ import '../models/challenge.dart';
 /// Milestone 1 keeps the list in memory. Milestone 2 stores it in SQLite and
 /// Firestore.
 class ChallengeRepository {
-  ChallengeRepository({List<Challenge>? seed})
+  ChallengeRepository({List<Challenge>? seed, this.loadQuestions})
     : _challenges = List.of(seed ?? MockCompetitionData.challenges);
 
   final List<Challenge> _challenges;
+  final Future<List<Question>> Function(
+    String category,
+    String difficulty,
+    int amount,
+  )?
+  loadQuestions;
   static const _uuid = Uuid();
 
   Future<List<Challenge>> fetchAll() async => List.unmodifiable(_challenges);
@@ -46,7 +54,12 @@ class ChallengeRepository {
     final countError = ChallengeRules.validateQuestionCount(questionCount);
     if (countError != null) throw ArgumentError(countError);
 
+    final playable =
+        await loadQuestions?.call(category, difficulty, questionCount) ??
+        <Question>[];
     final challenge = Challenge(
+      playableQuestions: List.unmodifiable(playable),
+      createdAt: DateTime.now(),
       id: _uuid.v4(),
       direction: ChallengeDirection.sent,
       opponentName: opponentName.trim(),

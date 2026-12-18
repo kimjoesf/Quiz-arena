@@ -65,7 +65,11 @@ The app uses MVVM. Screens read `ChangeNotifier` view models through Provider, v
 
 ### Quiz screens (Member 2)
 - **Game Setup**: category (from the API), difficulty and question count. Solo, daily, pass-and-play and friend setup can all be opened from Home.
-- **Quiz** and **Results** screens: the layout only, using sample data (see "Not done yet").
+- **Quiz**: repository-loaded questions, real countdown/scoring, streaks, 50/50 and skip.
+- **Results**: actual answers, score/time, review, replay and transactional local saving.
+- **Modes**: pass-and-play handovers/ranking, local pack play, daily completion checks and exact challenge payload integration.
+- **Speech**: question/option read-aloud and voice answers through the existing audio settings.
+- See [gameplay notes](lib/features/quiz/README.md) for tests and remaining team dependencies.
 
 ### Question packs (Member 3)
 - **My packs**: create, edit, delete and share packs. One column of cards on phones, two on wide screens.
@@ -89,21 +93,22 @@ The app uses MVVM. Screens read `ChangeNotifier` view models through Provider, v
 
 ## Not done yet
 
-- **Real gameplay**: the Quiz and Results screens still use sample data. There is no timer or scoring engine, questions are not loaded from the API during a game, and finished games are not saved.
+- **General offline trivia cache**: gameplay consumes the configured API, while general question caching/no-repeat policy still needs the content pipeline. Stored packs can be played locally.
 - **Uploading scores**: rows in `pending_scores` are created but never sent to Firestore.
 - **Leaderboards and challenges** still use mock data (`MockCompetitionData`). Firestore support exists but isn't connected to them.
 - **Pack sharing in the app**: `PackRepository` is created without a cloud source, so packs stay on the phone. Sharing works in tests with a fake cloud.
-- **Voice**: `VoiceCommandButton` isn't placed on any screen, and nothing provides `SpeechService`, so the button would fail if it were added. The microphone buttons on the quiz screens are placeholders. Read-aloud (`flutter_tts`) isn't connected.
+- **Voice commands across other main screens**: setup and quiz speech are connected; placing navigation voice controls on other feature screens remains separate integration work.
 - **Notifications**: the reminder switches are saved, but `flutter_local_notifications` isn't used yet.
 - **Progression**: the XP, level and streak rules aren't written yet ([progression.dart](lib/domain/progression.dart)).
 - `Player` and `PlayerProfile` both model the player and should be merged.
 
 ## Tests
 
-107 tests, all passing. The database tests use an in-memory or temporary database through `sqflite_common_ffi`.
+The existing team suites and gameplay suite contain 121 tests. The database tests use an in-memory or temporary database through `sqflite_common_ffi`.
 
 | Folder | Tests | What they cover |
 |---|---|---|
+| [test/quiz/](test/quiz/) | 14 | Scoring, sessions, lifelines, timer, setup, actual saving, challenge payloads, voice and responsive completion |
 | [test/member4/](test/member4/) | 40 | Competition rules, view models, and widgets on phone, tablet and dark theme |
 | [test/member5/](test/member5/) | 13 | Saving matches, transactions, stats, cascade deletes, settings, Home and Profile view models |
 | [test/network/](test/network/) | 6 | Dio interceptors and the env config |

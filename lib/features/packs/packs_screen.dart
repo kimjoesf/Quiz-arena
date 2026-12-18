@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/question_pack.dart';
 import 'packs_view_model.dart';
+import '../quiz/quiz_config.dart';
 
 /// The list of the user's question packs, with create, edit, share and delete.
 class PacksScreen extends StatelessWidget {
@@ -221,6 +222,14 @@ class _PackCard extends StatelessWidget {
               ],
             ),
             SizedBox(height: space.sm),
+            OutlinedButton.icon(
+              onPressed: pack.questions.isEmpty
+                  ? null
+                  : () =>
+                        context.push('/quiz', extra: QuizConfig.fromPack(pack)),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Play pack'),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [

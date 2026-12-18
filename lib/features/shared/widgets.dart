@@ -107,6 +107,7 @@ class VoiceCommandButton extends StatelessWidget {
         ),
       );
       final spoken = await speech.listen();
+      if (!context.mounted) return;
       messenger.hideCurrentSnackBar();
       final route = spoken == null ? null : VoiceParser.matchCommand(spoken);
       if (route == null) {
@@ -120,7 +121,7 @@ class VoiceCommandButton extends StatelessWidget {
           ),
         );
       } else {
-        const tabs = ['/home', '/arena', '/leaderboard', '/profile'];
+        const tabs = ['/home', '/arena', '/leaderboards', '/profile'];
         tabs.contains(route) ? router.go(route) : router.push(route);
       }
     },

@@ -1,237 +1,492 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../data/repositories/quiz_question_repository.dart';
 import 'preview/answer_widgets.dart';
 import 'preview/preview_widgets.dart';
-import '../../core/theme/app_theme.dart';
 import 'quiz_config.dart';
+import 'quiz_result.dart';
+import 'quiz_view_model.dart';
+import 'quiz_match_saver.dart';
+import '../../core/errors/app_exception.dart';
+import '../../core/services/speech_service.dart';
+import '../../domain/voice_parser.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../auth/auth_view_model.dart';
+import '../home/home_view_model.dart';
+import '../profile/profile_view_model.dart';
+import '../../data/repositories/match_repository.dart';
+import '../../data/repositories/challenge_repository.dart';
 
-// MS1 presentation state only. The real timer/scoring engine is added later.
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key, required this.config, required this.onResults});
   final QuizConfig config;
-  final VoidCallback onResults;
+  final ValueChanged<QuizResult> onResults;
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
 
-class _QuizScreenState extends State<QuizScreen> {
-  int? selected;
-  bool fiftyFifty = false;
-  bool skipped = false;
-  bool paused = false;
-  bool handover = false;
-  static const options = ['Mars', 'Venus', 'Jupiter', 'Saturn'];
-
+class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
+  late final QuizViewModel vm;
+  late final QuizMatchSaver saver;
+  late final SpeechService speech;
+  String? voiceMessage;
+  bool listening = false;
+  int _speechGeneration = 0;
+  bool _resumeAfterLifecycle = false;
+  bool _leaving = false;
+  bool _confirmingQuit = false;
+  bool completing = false;
+  String? completionError;
   @override
   void initState() {
     super.initState();
-    handover = widget.config.mode == QuizMode.passPlay;
+    WidgetsBinding.instance.addObserver(this);
+    speech = context.read<SpeechService>();
+    saver = QuizMatchSaver(
+      context.read<MatchRepository>(),
+      context.read<AuthViewModel>().player!,
+      challenges: context.read<ChallengeRepository>(),
+    );
+    vm = QuizViewModel(
+      config: widget.config,
+      saver: saver,
+      questions: context.read<QuizQuestionRepository>(),
+    );
+    load();
   }
 
-  Future<bool> _confirmQuit() async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Leave quiz?'),
-          content: const Text(
-            'Return to setup and leave this question preview?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep playing'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Leave'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  Future<void> _leave() async {
-    if (await _confirmQuit() && mounted) Navigator.pop(context);
+  Future<void> load() async {
+    await vm.load();
+    if (mounted) autoRead();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final s = context.spacing;
-    final answered = selected != null || skipped;
-    final blocked = answered || paused;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leave();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Quiz'),
-          leading: IconButton(
-            tooltip: 'Leave quiz',
-            onPressed: _leave,
-            icon: const Icon(Icons.close),
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_resumeAfterLifecycle) {
+        _resumeAfterLifecycle = false;
+        vm.resume();
+      }
+    } else if (!vm.paused) {
+      _speechGeneration++;
+      speech.stop();
+      _resumeAfterLifecycle = true;
+      vm.pause();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _speechGeneration++;
+    speech.stop();
+    vm.dispose();
+    super.dispose();
+  }
+
+  Future<void> leave() async {
+    if (_confirmingQuit || completing) return;
+    _confirmingQuit = true;
+    _speechGeneration++;
+    speech.stop();
+    final alreadyPaused = vm.paused;
+    vm.pause();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Leave quiz?'),
+        content: const Text('Your unfinished game will not be saved.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep playing'),
           ),
-          actions: [
-            IconButton(
-              tooltip: paused ? 'Resume' : 'Pause',
-              onPressed: () => setState(() => paused = !paused),
-              icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _confirmingQuit = false;
+    if (confirmed == true) {
+      setState(() => _leaving = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pop(context);
+      });
+    } else if (!alreadyPaused) {
+      vm.resume();
+    }
+  }
+
+  Future<void> next() async {
+    if (completing) return;
+    setState(() {
+      completing = true;
+      voiceMessage = null;
+    });
+    _speechGeneration++;
+    await speech.stop();
+    if (!mounted) return;
+    vm.next();
+    if (vm.result == null) {
+      setState(() => completing = false);
+      autoRead();
+      return;
+    }
+    setState(() => completing = true);
+    try {
+      await vm.saveResult();
+      if (!mounted) return;
+      await Future.wait([
+        context.read<HomeViewModel>().load(),
+        context.read<ProfileViewModel>().load(),
+      ]);
+      if (mounted) widget.onResults(vm.result!);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          completing = false;
+          completionError = e is AppException
+              ? e.message
+              : e is StateError
+              ? e.message.toString()
+              : 'Could not save your result. Tap Finish to retry.';
+        });
+      }
+    }
+  }
+
+  void autoRead() {
+    if (context.read<SettingsRepository>().getSwitch(
+          SettingKeys.readQuestionsAloud,
+        ) &&
+        !vm.handover) {
+      readQuestion();
+    }
+  }
+
+  Future<void> readQuestion() async {
+    if (vm.session == null ||
+        vm.loading ||
+        vm.paused ||
+        vm.handover ||
+        vm.session!.isAnswered) {
+      return;
+    }
+    final generation = ++_speechGeneration;
+    final question = vm.session!.current;
+    final text = StringBuffer(question.text);
+    for (var i = 0; i < question.options.length; i++) {
+      if (!vm.session!.hiddenOptions.contains(i)) {
+        text.write('. ${String.fromCharCode(65 + i)}. ${question.options[i]}');
+      }
+    }
+    final available = await speech.speak(text.toString());
+    if (mounted && generation == _speechGeneration && !available) {
+      setState(
+        () => voiceMessage = 'Read aloud is not available on this device.',
+      );
+    }
+  }
+
+  Future<void> answerByVoice() async {
+    final session = vm.session;
+    if (listening ||
+        session == null ||
+        session.isAnswered ||
+        vm.paused ||
+        vm.handover ||
+        vm.loading) {
+      return;
+    }
+    final generation = ++_speechGeneration;
+    final index = session.index;
+    setState(() {
+      listening = true;
+      voiceMessage = 'Listening...';
+    });
+    final spoken = await speech.listen();
+    if (!mounted) return;
+    setState(() => listening = false);
+    if (generation != _speechGeneration ||
+        vm.session != session ||
+        session.index != index ||
+        session.isAnswered ||
+        vm.paused) {
+      return;
+    }
+    final answer = spoken == null
+        ? null
+        : VoiceParser.matchAnswer(
+            spoken,
+            session.current.options,
+            hidden: session.hiddenOptions,
+          );
+    if (answer == null) {
+      setState(
+        () =>
+            voiceMessage = 'No clear answer heard. Try again or tap an option.',
+      );
+    } else {
+      setState(() => voiceMessage = spoken);
+      vm.answer(answer);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: vm,
+    builder: (context, _) {
+      final s = context.spacing;
+      final session = vm.session;
+      return PopScope(
+        canPop: _leaving,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && !completing) leave();
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Quiz'),
+            leading: IconButton(
+              tooltip: 'Leave quiz',
+              onPressed: completing ? null : leave,
+              icon: const Icon(Icons.close),
             ),
-          ],
-        ),
-        body: SingleChildScrollView(
-          child: QuizContent(
-            child: handover
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+            actions: [
+              IconButton(
+                tooltip: vm.paused ? 'Resume' : 'Pause',
+                onPressed: () {
+                  _speechGeneration++;
+                  speech.stop();
+                  if (vm.paused) {
+                    vm.resume();
+                  } else {
+                    vm.pause();
+                  }
+                },
+                icon: Icon(vm.paused ? Icons.play_arrow : Icons.pause),
+              ),
+            ],
+          ),
+          body: vm.loading
+              ? const Center(child: CircularProgressIndicator())
+              : vm.error != null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.people_alt_outlined,
-                        size: 64,
-                        color: context.colors.primary,
-                      ),
-                      SizedBox(height: s.md),
-                      Text(
-                        'Pass the device to ${widget.config.playerNames.first}',
-                        style: context.text.headlineSmall,
-                      ),
-                      SizedBox(height: s.md),
-                      FilledButton(
-                        onPressed: () => setState(() => handover = false),
-                        child: const Text('I am ready'),
-                      ),
+                      Text(vm.error!),
+                      TextButton(onPressed: load, child: const Text('Retry')),
                     ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LinearProgressIndicator(value: 1 / widget.config.amount),
-                      SizedBox(height: s.md),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: s.md,
-                        runSpacing: s.sm,
-                        children: [
-                          Text(
-                            'Question 1/${widget.config.amount}',
-                            style: context.text.titleMedium,
-                          ),
-                          Text('0 pts', style: context.text.titleLarge),
-                          const QuizCountdown(fraction: 0.7, seconds: 14),
-                        ],
-                      ),
-                      SizedBox(height: s.sm),
-                      Wrap(
-                        spacing: s.sm,
-                        children: [
-                          Chip(label: Text(widget.config.categoryName)),
-                          Chip(label: Text(widget.config.difficulty)),
-                        ],
-                      ),
-                      SizedBox(height: s.md),
-                      Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(s.lg),
-                          child: Text(
-                            paused
-                                ? 'Quiz paused'
-                                : 'Which planet is known as the Red Planet?',
-                            style: context.text.headlineSmall,
-                          ),
+                  ),
+                )
+              : session == null
+              ? const Center(child: Text('No questions available'))
+              : vm.handover
+              ? Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(s.lg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Pass the device to ${vm.playerName}',
+                          style: context.text.headlineSmall,
                         ),
-                      ),
-                      SizedBox(height: s.md),
-                      if (!paused) ...[
-                        if (answered)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: s.sm),
+                        SizedBox(height: s.md),
+                        FilledButton(
+                          onPressed: vm.paused
+                              ? null
+                              : () {
+                                  vm.ready();
+                                  autoRead();
+                                },
+                          child: const Text('I am ready'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  child: QuizContent(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LinearProgressIndicator(
+                          value:
+                              (session.index + (session.isAnswered ? 1 : 0)) /
+                              session.questions.length,
+                        ),
+                        SizedBox(height: s.md),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: s.sm,
+                          children: [
+                            Text(
+                              '${widget.config.mode == QuizMode.passPlay ? '${vm.playerName} - ' : ''}Question ${session.index + 1}/${session.questions.length}',
+                              style: context.text.titleMedium,
+                            ),
+                            Text(
+                              '${session.score} pts',
+                              style: context.text.titleLarge,
+                            ),
+                            QuizCountdown(
+                              fraction:
+                                  vm.remaining.inMilliseconds /
+                                  vm.rules.questionTime.inMilliseconds,
+                              seconds: (vm.remaining.inMilliseconds / 1000)
+                                  .ceil(),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: s.md),
+                        Text(
+                          '${widget.config.categoryName} - ${widget.config.difficulty}',
+                          style: context.text.bodyMedium,
+                        ),
+                        SizedBox(height: s.md),
+                        Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(s.lg),
                             child: Text(
-                              skipped
-                                  ? 'Skipped'
-                                  : selected == 0
-                                  ? 'Correct!'
-                                  : 'Incorrect. The answer is Mars.',
-                              style: context.text.titleMedium?.copyWith(
-                                color: selected == 0
-                                    ? context.quizColors.success
-                                    : context.colors.error,
-                              ),
+                              vm.paused ? 'Quiz paused' : session.current.text,
+                              style: context.text.headlineSmall,
                             ),
                           ),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final width = context.isWide
-                                ? (constraints.maxWidth - s.sm) / 2
-                                : constraints.maxWidth;
-                            return Wrap(
+                        ),
+                        SizedBox(height: s.md),
+                        if (!vm.paused) ...[
+                          if (session.isAnswered)
+                            Text(
+                              session.answers.last.isTimeout
+                                  ? "Time's up!"
+                                  : session.answers.last.isSkipped
+                                  ? 'Skipped'
+                                  : session.answers.last.isCorrect
+                                  ? 'Correct! +${session.answers.last.points}'
+                                  : 'Incorrect',
+                              style: context.text.titleMedium,
+                            ),
+                          LayoutBuilder(
+                            builder: (context, constraints) => Wrap(
                               spacing: s.sm,
                               runSpacing: s.sm,
                               children: [
-                                for (var i = 0; i < options.length; i++)
+                                for (
+                                  var i = 0;
+                                  i < session.current.options.length;
+                                  i++
+                                )
                                   SizedBox(
-                                    width: width,
+                                    width: context.isWide
+                                        ? (constraints.maxWidth - s.sm) / 2
+                                        : constraints.maxWidth,
                                     child: AnswerOption(
                                       letter: String.fromCharCode(65 + i),
-                                      text: options[i],
-                                      state: answered && i == 0
-                                          ? AnswerState.correct
-                                          : selected == i
-                                          ? AnswerState.incorrect
-                                          : answered || (fiftyFifty && i > 1)
+                                      text: session.hiddenOptions.contains(i)
+                                          ? 'Removed by 50/50'
+                                          : session.current.options[i],
+                                      state: session.isAnswered
+                                          ? i == session.current.correctIndex
+                                                ? AnswerState.correct
+                                                : i ==
+                                                      session
+                                                          .answers
+                                                          .last
+                                                          .selectedIndex
+                                                ? AnswerState.incorrect
+                                                : AnswerState.disabled
+                                          : session.hiddenOptions.contains(i)
                                           ? AnswerState.disabled
                                           : AnswerState.idle,
-                                      onTap: blocked || (fiftyFifty && i > 1)
+                                      onTap:
+                                          session.isAnswered ||
+                                              session.hiddenOptions.contains(i)
                                           ? null
-                                          : () => setState(() => selected = i),
+                                          : () {
+                                              _speechGeneration++;
+                                              speech.stop();
+                                              vm.answer(i);
+                                            },
                                     ),
                                   ),
                               ],
-                            );
-                          },
-                        ),
-                      ],
-                      SizedBox(height: s.md),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: s.sm,
-                        runSpacing: s.sm,
-                        children: [
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(120, 48),
                             ),
-                            onPressed: blocked || fiftyFifty
-                                ? null
-                                : () => setState(() => fiftyFifty = true),
-                            icon: const Icon(Icons.filter_2_rounded),
-                            label: const Text('50/50'),
                           ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(120, 48),
+                          SizedBox(height: s.md),
+                          Wrap(
+                            spacing: s.sm,
+                            runSpacing: s.sm,
+                            children: [
+                              OutlinedButton(
+                                onPressed:
+                                    session.isAnswered || session.fiftyFiftyUsed
+                                    ? null
+                                    : () {
+                                        _speechGeneration++;
+                                        speech.stop();
+                                        vm.useFiftyFifty();
+                                      },
+                                child: const Text('50/50'),
+                              ),
+                              OutlinedButton(
+                                onPressed:
+                                    session.isAnswered || session.skipUsed
+                                    ? null
+                                    : () {
+                                        _speechGeneration++;
+                                        speech.stop();
+                                        vm.skip();
+                                      },
+                                child: const Text('Skip'),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: s.md),
+                          IconButton(
+                            tooltip: 'Read question aloud',
+                            onPressed: listening ? null : readQuestion,
+                            icon: const Icon(Icons.volume_up),
+                          ),
+                          if (context.read<SettingsRepository>().getSwitch(
+                            SettingKeys.voiceAnswers,
+                          ))
+                            IconButton(
+                              tooltip: 'Answer by voice',
+                              onPressed: listening || session.isAnswered
+                                  ? null
+                                  : answerByVoice,
+                              icon: Icon(listening ? Icons.hearing : Icons.mic),
                             ),
-                            onPressed: blocked
-                                ? null
-                                : () => setState(() => skipped = true),
-                            icon: const Icon(Icons.skip_next_rounded),
-                            label: const Text('Skip'),
-                          ),
-                          const PreviewVoiceButton(readAloud: true),
-                          const PreviewVoiceButton(),
+                          if (voiceMessage != null) Text(voiceMessage!),
+                          if (completionError != null)
+                            Text(
+                              completionError!,
+                              style: context.text.bodyMedium?.copyWith(
+                                color: context.colors.error,
+                              ),
+                            ),
+                          if (session.isAnswered)
+                            FilledButton(
+                              onPressed: completing ? null : next,
+                              child: Text(
+                                session.index == session.questions.length - 1
+                                    ? 'Finish'
+                                    : 'Next question',
+                              ),
+                            ),
                         ],
-                      ),
-                      SizedBox(height: s.lg),
-                      FilledButton(
-                        onPressed: widget.onResults,
-                        child: const Text('View sample results'),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-          ),
+                ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }

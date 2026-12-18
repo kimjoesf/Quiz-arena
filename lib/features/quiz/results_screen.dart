@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'preview/preview_widgets.dart';
-import 'preview/sample_results.dart';
+import 'quiz_result.dart';
 import 'quiz_config.dart';
 
 // Results layout adapted from the complete project. No saving or XP writes.
@@ -22,11 +22,12 @@ class ResultsScreen extends StatefulWidget {
 }
 
 class _ResultsScreenState extends State<ResultsScreen> {
+  int reviewIndex = 0;
   @override
   Widget build(BuildContext context) {
     final result = widget.result;
     final s = context.spacing;
-    final best = result.players.first;
+    final best = result.players[reviewIndex];
     final canReplay =
         result.config.mode != QuizMode.challenge &&
         result.config.mode != QuizMode.daily;
@@ -37,7 +38,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Sample results'),
+          title: const Text('Results'),
           automaticallyImplyLeading: false,
         ),
         body: SingleChildScrollView(
@@ -46,9 +47,24 @@ class _ResultsScreenState extends State<ResultsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (result.isMultiplayer)
+                  DropdownButton<int>(
+                    value: reviewIndex,
+                    isExpanded: true,
+                    items: [
+                      for (var i = 0; i < result.players.length; i++)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text('Review: ${result.players[i].name}'),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => reviewIndex = value);
+                    },
+                  ),
+                if (result.isMultiplayer)
                   _Ranking(players: result.players)
                 else
-                  _Summary(player: best, xp: 50),
+                  _Summary(player: best, xp: null),
                 SizedBox(height: s.lg),
                 Text(
                   result.isMultiplayer ? 'Review: ${best.name}' : 'Review',
@@ -57,6 +73,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 SizedBox(height: s.sm),
                 for (final a in best.answers)
                   Card(
+                    key: ValueKey('${best.name}-${best.answers.indexOf(a)}'),
                     child: ExpansionTile(
                       shape: const Border(),
                       leading: Icon(
@@ -106,7 +123,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 OutlinedButton.icon(
                   onPressed: () => widget.onSetup(),
                   icon: const Icon(Icons.home_rounded),
-                  label: const Text('Back to setup'),
+                  label: const Text('Back'),
                 ),
               ],
             ),
@@ -196,6 +213,20 @@ class _Ranking extends StatelessWidget {
   const _Ranking({required this.players});
   final List<PlayerResult> players;
 
+  String _winnerText() {
+    final first = players.first;
+    final tied = players
+        .where(
+          (p) =>
+              p.score == first.score &&
+              p.correct == first.correct &&
+              p.durationMs == first.durationMs,
+        )
+        .toList();
+    if (tied.length > 1) return 'Draw: ${tied.map((p) => p.name).join(', ')}';
+    return 'Winner: ${first.name}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.spacing;
@@ -203,7 +234,7 @@ class _Ranking extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Winner: ${players.first.name}',
+          _winnerText(),
           textAlign: TextAlign.center,
           style: context.text.headlineMedium,
         ),

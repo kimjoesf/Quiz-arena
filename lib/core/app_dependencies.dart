@@ -10,6 +10,7 @@ import '../data/datasources/otdb_api.dart';
 import '../data/datasources/pack_local_data_source.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/category_repository.dart';
+import '../data/repositories/quiz_question_repository.dart';
 import '../data/repositories/challenge_repository.dart';
 import '../data/repositories/leaderboard_repository.dart';
 import '../data/repositories/match_repository.dart';
@@ -17,6 +18,7 @@ import '../data/repositories/pack_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../firebase_options.dart';
 import 'config/env.dart';
+import 'services/speech_service.dart';
 import 'database/app_database.dart';
 import 'network/dio_client.dart';
 
@@ -25,18 +27,22 @@ import 'network/dio_client.dart';
 class AppDependencies {
   const AppDependencies({
     required this.settings,
+    required this.speech,
     required this.matches,
     required this.auth,
     required this.categories,
+    required this.questions,
     required this.packs,
     required this.challenges,
     required this.leaderboards,
   });
 
   final SettingsRepository settings;
+  final SpeechService speech;
   final MatchRepository matches;
   final AuthRepository auth;
   final CategoryRepository categories;
+  final QuizQuestionRepository questions;
   final PackRepository packs;
   final ChallengeRepository challenges;
   final LeaderboardRepository leaderboards;
@@ -48,7 +54,13 @@ class AppDependencies {
     final dio = buildDioClient(Env.fromDefine());
     final firebaseReady = await _startFirebase();
 
+    final questions = QuizQuestionRepository(OtdbApi(dio));
+    final categories = CategoryRepository(
+      OtdbApi(dio),
+      CategoryLocalDataSource(db),
+    );
     return AppDependencies(
+      speech: SpeechService(),
       settings: settings,
       matches: MatchRepository(local),
       auth: AuthRepository(
@@ -57,10 +69,26 @@ class AppDependencies {
         local: local,
         settings: settings,
       ),
-      categories: CategoryRepository(OtdbApi(dio), CategoryLocalDataSource(db)),
+      questions: questions,
+      categories: categories,
       packs: PackRepository(PackLocalDataSource(db)),
       // Member 4's competition screens still use their sample data.
-      challenges: ChallengeRepository(),
+      challenges: ChallengeRepository(
+        loadQuestions: (name, difficulty, amount) async {
+          final list = await categories.getCategories();
+          final category = list.firstWhere(
+            (c) =>
+                c.name == name ||
+                c.name.startsWith('$name ') ||
+                c.name.startsWith('$name:'),
+          );
+          return questions.load(
+            categoryId: category.id,
+            difficulty: difficulty,
+            amount: amount,
+          );
+        },
+      ),
       leaderboards: LeaderboardRepository(),
     );
   }

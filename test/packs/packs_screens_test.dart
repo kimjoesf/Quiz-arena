@@ -302,6 +302,7 @@ void main() {
 
     expect(find.text('"Rivers" saved for offline use'), findsOneWidget);
     expect(find.text('Saved on this phone'), findsOneWidget);
+    expect(find.text('Play pack'), findsOneWidget);
     expect(find.text('5 questions'), findsOneWidget);
 
     cloud.error = const NetworkException('No connection.');

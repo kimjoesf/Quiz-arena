@@ -51,6 +51,8 @@ class AppDependencies {
     final dio = buildDioClient(Env.fromDefine());
     final firebaseReady = await _startFirebase();
 
+    final questions = QuizQuestionRepository(OtdbApi(dio));
+    final categories = CategoryRepository(OtdbApi(dio), CategoryLocalDataSource(db));
     return AppDependencies(
       settings: settings,
       matches: MatchRepository(local),
@@ -60,11 +62,15 @@ class AppDependencies {
         local: local,
         settings: settings,
       ),
-      questions: QuizQuestionRepository(OtdbApi(dio)),
-      categories: CategoryRepository(OtdbApi(dio), CategoryLocalDataSource(db)),
+      questions: questions,
+      categories: categories,
       packs: PackRepository(PackLocalDataSource(db)),
       // Member 4's competition screens still use their sample data.
-      challenges: ChallengeRepository(),
+      challenges: ChallengeRepository(loadQuestions: (name, difficulty, amount) async {
+        final list = await categories.getCategories();
+        final category = list.firstWhere((c) => c.name == name || c.name.startsWith('$name ') || c.name.startsWith('$name:'));
+        return questions.load(categoryId: category.id, difficulty: difficulty, amount: amount);
+      }),
       leaderboards: LeaderboardRepository(),
     );
   }

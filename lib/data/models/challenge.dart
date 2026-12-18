@@ -1,3 +1,4 @@
+import 'question.dart';
 /// Whether this player sent the challenge or received it from a friend.
 enum ChallengeDirection { received, sent }
 
@@ -65,10 +66,12 @@ class Challenge {
   final int? myTimeMs;
   final int? opponentTimeMs;
   final List<ChallengeQuestion> questions;
+  final List<Question> playableQuestions;
   final DateTime? createdAt; // set for challenges read from Firestore
 
   /// The challenge document in Firestore (challenges/{id}).
   Map<String, dynamic> toJson() => {
+    'playableQuestions': playableQuestions.map((q) => q.toJson()).toList(),
     'opponentName': opponentName,
     'category': category,
     'difficulty': difficulty,
@@ -87,6 +90,7 @@ class Challenge {
     status: ChallengeStatus.values.byName(
       json['status'] as String? ?? 'pending',
     ),
+    playableQuestions: [for (final q in (json['playableQuestions'] as List? ?? [])) Question.fromJson(Map<String, dynamic>.from(q as Map))],
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
   );
 
@@ -104,6 +108,7 @@ class Challenge {
     this.opponentTimeMs,
     this.questions = const [],
     this.createdAt,
+    this.playableQuestions = const [],
   });
 
   bool get hasMyResult => myScore != null;
@@ -126,6 +131,7 @@ class Challenge {
     myTimeMs: myTimeMs ?? this.myTimeMs,
     opponentTimeMs: opponentTimeMs,
     questions: questions ?? this.questions,
+    playableQuestions: playableQuestions,
     createdAt: createdAt,
   );
 }

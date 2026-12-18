@@ -116,10 +116,21 @@ class _CategoryPicker extends StatelessWidget {
         if (vm.loadingCategories)
           const Expanded(child: Center(child: CircularProgressIndicator()))
         else if (categories.isEmpty)
-          Expanded(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(vm.error ?? 'No matching categories'),
-            if (vm.error != null) TextButton(onPressed: vm.loadCategories, child: const Text('Retry')),
-          ])))
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(vm.error ?? 'No matching categories'),
+                  if (vm.error != null)
+                    TextButton(
+                      onPressed: vm.loadCategories,
+                      child: const Text('Retry'),
+                    ),
+                ],
+              ),
+            ),
+          )
         else
           Expanded(
             child: GridView.builder(
@@ -263,7 +274,9 @@ class _ConfigPanel extends StatelessWidget {
               ),
           ],
           selected: {vm.difficulty},
-          onSelectionChanged: mode == QuizMode.daily ? null : (v) => vm.setDifficulty(v.first),
+          onSelectionChanged: mode == QuizMode.daily
+              ? null
+              : (v) => vm.setDifficulty(v.first),
         ),
         SizedBox(height: s.md),
         Text('Number of questions', style: context.text.titleMedium),
@@ -274,7 +287,9 @@ class _ConfigPanel extends StatelessWidget {
               ButtonSegment(value: n, label: Text('$n')),
           ],
           selected: {vm.amount},
-          onSelectionChanged: mode == QuizMode.daily ? null : (v) => vm.setAmount(v.first),
+          onSelectionChanged: mode == QuizMode.daily
+              ? null
+              : (v) => vm.setAmount(v.first),
         ),
         SizedBox(height: s.md),
         Card(

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+import '../../data/models/category.dart';
+import '../quiz/quiz_config.dart';
 
 import '../../data/models/challenge.dart';
 import 'challenge_detail_view_model.dart';
@@ -36,6 +39,22 @@ class ChallengeDetailBody extends StatelessWidget {
       return const Center(child: Text('This challenge could not be found.'));
     }
 
+    final expired = challenge.createdAt != null && DateTime.now().isAfter(challenge.createdAt!.add(const Duration(days: 7)));
+    if (!challenge.hasMyResult && challenge.status != ChallengeStatus.declined) {
+      return Column(children: [
+        Padding(padding: const EdgeInsets.all(16), child: FilledButton(
+          onPressed: expired || challenge.playableQuestions.isEmpty ? null : () async {
+            await context.push('/quiz', extra: QuizConfig(mode: QuizMode.challenge,
+              category: Category(id: 'challenge', name: challenge.category), difficulty: challenge.difficulty,
+              amount: challenge.playableQuestions.length, challengeId: challenge.id, questions: challenge.playableQuestions));
+            await vm.load();
+          }, child: Text(expired ? 'Challenge expired' : challenge.playableQuestions.isEmpty ? 'No playable questions supplied' : 'Play challenge'))),
+        Expanded(child: _detail(context, vm, challenge)),
+      ]);
+    }
+    return _detail(context, vm, challenge);
+  }
+  Widget _detail(BuildContext context, ChallengeDetailViewModel vm, Challenge challenge) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final header = HeadToHeadCard(challenge: challenge, winner: vm.winner);

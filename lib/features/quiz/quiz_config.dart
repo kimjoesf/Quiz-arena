@@ -1,5 +1,6 @@
 import '../../data/models/category.dart';
 import '../../data/models/question.dart';
+
 enum QuizMode { solo, daily, passPlay, pack, challenge }
 
 extension QuizCategoryName on Category {

@@ -26,8 +26,15 @@ class SetupViewModel extends ChangeNotifier {
       final list = await categoryRepository.getCategories();
       categories = list;
       if (mode == QuizMode.daily && categories.isNotEmpty) {
-        final sorted = List<Category>.of(categories)..sort((a,b) => a.id.compareTo(b.id));
-        final day = DateTime.utc(dailyDate.year, dailyDate.month, dailyDate.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+        final sorted = List<Category>.of(categories)
+          ..sort((a, b) => a.id.compareTo(b.id));
+        final day =
+            DateTime.utc(
+              dailyDate.year,
+              dailyDate.month,
+              dailyDate.day,
+            ).millisecondsSinceEpoch ~/
+            Duration.millisecondsPerDay;
         selected = sorted[day % sorted.length];
       }
     } on AppException catch (e) {
@@ -55,7 +62,8 @@ class SetupViewModel extends ChangeNotifier {
 
   String? get validationError {
     if (selected == null) return 'Choose a category';
-    if (!['easy', 'medium', 'hard'].contains(difficulty)) return 'Choose a difficulty';
+    if (!['easy', 'medium', 'hard'].contains(difficulty))
+      return 'Choose a difficulty';
     if (amount < 5 || amount > 50) return 'Choose 5-50 questions';
     if (mode == QuizMode.passPlay) return Validators.playerNames(names);
     if (mode == QuizMode.challenge) return Validators.nickname(opponent);
@@ -108,9 +116,15 @@ class SetupViewModel extends ChangeNotifier {
 
   bool _disposed = false;
   @override
-  void notifyListeners() { if (!_disposed) super.notifyListeners(); }
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
-  void dispose() { _disposed = true; super.dispose(); }
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   QuizConfig? buildConfig() => !canStart
       ? null

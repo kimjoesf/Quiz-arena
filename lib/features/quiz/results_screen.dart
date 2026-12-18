@@ -46,10 +46,21 @@ class _ResultsScreenState extends State<ResultsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (result.isMultiplayer) DropdownButton<int>(
-                  value: reviewIndex, isExpanded: true,
-                  items: [for (var i = 0; i < result.players.length; i++) DropdownMenuItem(value: i, child: Text('Review: ${result.players[i].name}'))],
-                  onChanged: (value) { if (value != null) setState(() => reviewIndex = value); }),
+                if (result.isMultiplayer)
+                  DropdownButton<int>(
+                    value: reviewIndex,
+                    isExpanded: true,
+                    items: [
+                      for (var i = 0; i < result.players.length; i++)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text('Review: ${result.players[i].name}'),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => reviewIndex = value);
+                    },
+                  ),
                 if (result.isMultiplayer)
                   _Ranking(players: result.players)
                 else
@@ -204,10 +215,18 @@ class _Ranking extends StatelessWidget {
 
   String _winnerText() {
     final first = players.first;
-    final tied = players.where((p) => p.score == first.score && p.correct == first.correct && p.durationMs == first.durationMs).toList();
+    final tied = players
+        .where(
+          (p) =>
+              p.score == first.score &&
+              p.correct == first.correct &&
+              p.durationMs == first.durationMs,
+        )
+        .toList();
     if (tied.length > 1) return 'Draw: ${tied.map((p) => p.name).join(', ')}';
     return 'Winner: ${first.name}';
   }
+
   @override
   Widget build(BuildContext context) {
     final s = context.spacing;

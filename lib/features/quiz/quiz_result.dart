@@ -2,9 +2,14 @@ import '../../data/models/question.dart';
 import 'quiz_config.dart';
 
 class AnswerRecord {
-  const AnswerRecord({required this.question, required this.selectedIndex,
-    required this.timeTakenMs, required this.points, this.isSkipped = false,
-    this.isTimeout = false});
+  const AnswerRecord({
+    required this.question,
+    required this.selectedIndex,
+    required this.timeTakenMs,
+    required this.points,
+    this.isSkipped = false,
+    this.isTimeout = false,
+  });
   final Question question;
   final int? selectedIndex;
   final int timeTakenMs;
@@ -13,13 +18,17 @@ class AnswerRecord {
   final bool isTimeout;
   String get questionText => question.text;
   String get correctAnswer => question.options[question.correctIndex];
-  String? get chosenAnswer => selectedIndex == null ? null : question.options[selectedIndex!];
+  String? get chosenAnswer =>
+      selectedIndex == null ? null : question.options[selectedIndex!];
   bool get isCorrect => selectedIndex == question.correctIndex;
 }
 
 class PlayerResult {
-  PlayerResult({required this.name, required List<AnswerRecord> answers, required this.bestStreak})
-    : answers = List.unmodifiable(answers);
+  PlayerResult({
+    required this.name,
+    required List<AnswerRecord> answers,
+    required this.bestStreak,
+  }) : answers = List.unmodifiable(answers);
   final String name;
   final List<AnswerRecord> answers;
   final int bestStreak;
@@ -28,7 +37,8 @@ class PlayerResult {
   int get skipped => answers.where((a) => a.isSkipped).length;
   int get incorrect => total - correct - skipped;
   int get total => answers.length;
-  int get durationMs => answers.fold(0, (total, answer) => total + answer.timeTakenMs);
+  int get durationMs =>
+      answers.fold(0, (total, answer) => total + answer.timeTakenMs);
   double get accuracy => total == 0 ? 0 : correct / total;
 }
 

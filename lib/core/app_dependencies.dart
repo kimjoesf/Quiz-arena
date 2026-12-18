@@ -18,6 +18,7 @@ import '../data/repositories/pack_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../firebase_options.dart';
 import 'config/env.dart';
+import 'services/speech_service.dart';
 import 'database/app_database.dart';
 import 'network/dio_client.dart';
 
@@ -26,6 +27,7 @@ import 'network/dio_client.dart';
 class AppDependencies {
   const AppDependencies({
     required this.settings,
+    required this.speech,
     required this.matches,
     required this.auth,
     required this.categories,
@@ -36,6 +38,7 @@ class AppDependencies {
   });
 
   final SettingsRepository settings;
+  final SpeechService speech;
   final MatchRepository matches;
   final AuthRepository auth;
   final CategoryRepository categories;
@@ -54,6 +57,7 @@ class AppDependencies {
     final questions = QuizQuestionRepository(OtdbApi(dio));
     final categories = CategoryRepository(OtdbApi(dio), CategoryLocalDataSource(db));
     return AppDependencies(
+      speech: SpeechService(),
       settings: settings,
       matches: MatchRepository(local),
       auth: AuthRepository(

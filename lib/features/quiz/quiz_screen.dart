@@ -9,6 +9,8 @@ import 'quiz_config.dart';
 import 'quiz_result.dart';
 import 'quiz_view_model.dart';
 import 'quiz_match_saver.dart';
+import '../../core/services/speech_service.dart';
+import '../../data/repositories/settings_repository.dart';
 import '../auth/auth_view_model.dart';
 import '../home/home_view_model.dart';
 import '../profile/profile_view_model.dart';
@@ -27,6 +29,9 @@ class QuizScreen extends StatefulWidget {
 class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   late final QuizViewModel vm;
   late final QuizMatchSaver saver;
+  late final SpeechService speech;
+  String? voiceMessage;
+  int _speechGeneration = 0;
   bool _resumeAfterLifecycle = false;
   bool _leaving = false;
   bool completing = false;
@@ -35,6 +40,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    speech = context.read<SpeechService>();
     saver = QuizMatchSaver(
       context.read<MatchRepository>(),
       context.read<AuthViewModel>().player!,
@@ -65,7 +71,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
       vm.notifyListeners();
       return;
     }
-    if (mounted) await vm.load();
+    if (mounted) { await vm.load(); if (mounted) autoRead(); }
   }
 
   @override
@@ -76,6 +82,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         vm.resume();
       }
     } else if (!vm.paused) {
+      _speechGeneration++; speech.stop();
       _resumeAfterLifecycle = true;
       vm.pause();
     }
@@ -84,11 +91,13 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _speechGeneration++; speech.stop();
     vm.dispose();
     super.dispose();
   }
 
   Future<void> leave() async {
+    _speechGeneration++; speech.stop();
     final alreadyPaused = vm.paused;
     vm.pause();
     final confirmed = await showDialog<bool>(
@@ -121,8 +130,10 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
 
   Future<void> next() async {
     if (completing) return;
+    _speechGeneration++; await speech.stop();
+    if (!mounted) return;
     vm.next();
-    if (vm.result == null) return;
+    if (vm.result == null) { autoRead(); return; }
     setState(() => completing = true);
     try {
       await saver.save(vm.result!);
@@ -141,6 +152,20 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     }
   }
 
+  void autoRead() {
+    if (context.read<SettingsRepository>().getSwitch(SettingKeys.readQuestionsAloud) && !vm.handover) readQuestion();
+  }
+  Future<void> readQuestion() async {
+    if (vm.session == null || vm.loading || vm.paused || vm.handover || vm.session!.isAnswered) return;
+    final generation = ++_speechGeneration;
+    final question = vm.session!.current;
+    final text = StringBuffer(question.text);
+    for (var i = 0; i < question.options.length; i++) {
+      if (!vm.session!.hiddenOptions.contains(i)) text.write('. ${String.fromCharCode(65+i)}. ${question.options[i]}');
+    }
+    final available = await speech.speak(text.toString());
+    if (mounted && generation == _speechGeneration && !available) setState(() => voiceMessage = 'Read aloud is not available on this device.');
+  }
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: vm,
@@ -325,7 +350,9 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                             ],
                           ),
                           SizedBox(height: s.md),
-                          if (completionError != null)
+                          IconButton(tooltip: 'Read question aloud', onPressed: readQuestion, icon: const Icon(Icons.volume_up)),
+              if (voiceMessage != null) Text(voiceMessage!),
+              if (completionError != null)
                             Text(
                               completionError!,
                               style: context.text.bodyMedium?.copyWith(

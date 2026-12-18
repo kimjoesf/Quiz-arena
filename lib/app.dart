@@ -53,6 +53,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
 
   @override
   void dispose() {
+    widget.deps.speech.stop();
     _auth.removeListener(_reloadPlayer);
     _auth.dispose();
     _router.dispose();
@@ -67,6 +68,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider.value(value: widget.deps.settings),
+      Provider.value(value: widget.deps.speech),
       Provider.value(value: widget.deps.matches),
       Provider.value(value: widget.deps.categories),
       Provider.value(value: widget.deps.questions),

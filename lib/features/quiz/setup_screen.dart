@@ -114,6 +114,11 @@ class _CategoryPicker extends StatelessWidget {
         SizedBox(height: s.sm),
         if (vm.loadingCategories)
           const Expanded(child: Center(child: CircularProgressIndicator()))
+        else if (categories.isEmpty)
+          Expanded(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(vm.error ?? 'No matching categories'),
+            if (vm.error != null) TextButton(onPressed: vm.loadCategories, child: const Text('Retry')),
+          ])))
         else
           Expanded(
             child: GridView.builder(

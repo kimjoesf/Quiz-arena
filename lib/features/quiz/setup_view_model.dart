@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/errors/app_exception.dart';
 import '../../data/repositories/category_repository.dart';
 import 'quiz_config.dart';
+import '../../domain/validators.dart';
 import '../../data/models/category.dart';
 
 // State of the Game Setup screen. The categories come from the Open Trivia DB
@@ -26,7 +27,10 @@ class SetupViewModel extends ChangeNotifier {
       categories = list;
     } on AppException catch (e) {
       error = e.message;
+    } catch (e) {
+      error = 'Categories could not be loaded. Please try again.';
     }
+    if (_disposed) return;
     loadingCategories = false;
     notifyListeners();
   }
@@ -45,20 +49,14 @@ class SetupViewModel extends ChangeNotifier {
 
   String? get validationError {
     if (selected == null) return 'Choose a category';
-    if (mode == QuizMode.passPlay) {
-      final trimmed = names.map((n) => n.trim().toLowerCase()).toList();
-      if (trimmed.any((n) => n.isEmpty)) return 'Enter each player name';
-      if (trimmed.toSet().length != trimmed.length) {
-        return 'Player names must be different';
-      }
-    }
-    if (mode == QuizMode.challenge && opponent.trim().isEmpty) {
-      return "Enter your friend's nickname";
-    }
+    if (!['easy', 'medium', 'hard'].contains(difficulty)) return 'Choose a difficulty';
+    if (amount < 5 || amount > 50) return 'Choose 5-50 questions';
+    if (mode == QuizMode.passPlay) return Validators.playerNames(names);
+    if (mode == QuizMode.challenge) return Validators.nickname(opponent);
     return null;
   }
 
-  bool get canStart => validationError == null;
+  bool get canStart => !loadingCategories && validationError == null;
   void select(Category value) {
     selected = value;
     notifyListeners();
@@ -98,6 +96,12 @@ class SetupViewModel extends ChangeNotifier {
     if (names.length > 2) names.removeAt(index);
     notifyListeners();
   }
+
+  bool _disposed = false;
+  @override
+  void notifyListeners() { if (!_disposed) super.notifyListeners(); }
+  @override
+  void dispose() { _disposed = true; super.dispose(); }
 
   QuizConfig? buildConfig() => !canStart
       ? null

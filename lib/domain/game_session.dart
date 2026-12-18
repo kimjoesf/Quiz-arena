@@ -1,3 +1,4 @@
+import 'dart:math';
 import '../data/models/question.dart';
 import '../features/quiz/quiz_result.dart';
 import 'game_rules.dart';
@@ -13,6 +14,20 @@ class GameSession {
   final GameRules rules;
   GameState state = GameState.setup;
   int index = 0;
+  bool fiftyFiftyUsed = false;
+  bool skipUsed = false;
+  final Set<int> hiddenOptions = {};
+  bool useFiftyFifty({Random? random}) {
+    if (state != GameState.playing || isAnswered || fiftyFiftyUsed) return false;
+    final wrong = [for (var i = 0; i < 4; i++) if (i != current.correctIndex) i];
+    wrong.shuffle(random ?? Random());
+    hiddenOptions.addAll(wrong.take(2)); fiftyFiftyUsed = true;
+    return true;
+  }
+  bool skip(Duration remaining) {
+    if (skipUsed || !answer(null, remaining, skipped: true)) return false;
+    skipUsed = true; return true;
+  }
   int streak = 0;
   int bestStreak = 0;
   final List<AnswerRecord> _answers = [];
@@ -27,6 +42,7 @@ class GameSession {
   bool answer(int? selected, Duration remaining, {bool skipped = false, bool timeout = false}) {
     if (state != GameState.playing || isAnswered) return false;
     if (selected != null && (selected < 0 || selected >= current.options.length)) return false;
+    if (selected != null && hiddenOptions.contains(selected)) return false;
     final correct = selected != null && selected == current.correctIndex;
     final safeRemaining = Duration(milliseconds: remaining.inMilliseconds.clamp(0, rules.questionTime.inMilliseconds));
     final points = ScoringService.points(correct: correct, remaining: safeRemaining, streak: streak, rules: rules);
@@ -40,6 +56,6 @@ class GameSession {
   void next() {
     if (state != GameState.playing || !isAnswered) return;
     if (index == questions.length - 1) { state = GameState.finished; }
-    else { index++; }
+    else { index++; hiddenOptions.clear(); }
   }
 }

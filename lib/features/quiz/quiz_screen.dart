@@ -89,10 +89,15 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                 for (var i = 0; i < session.current.options.length; i++) SizedBox(
                   width: context.isWide ? (constraints.maxWidth - s.sm) / 2 : constraints.maxWidth,
                   child: AnswerOption(letter: String.fromCharCode(65 + i), text: session.current.options[i],
-                    state: session.isAnswered ? i == session.current.correctIndex ? AnswerState.correct : i == session.answers.last.selectedIndex ? AnswerState.incorrect : AnswerState.disabled : AnswerState.idle,
-                    onTap: session.isAnswered ? null : () => vm.answer(i)),
+                    state: session.isAnswered ? i == session.current.correctIndex ? AnswerState.correct : i == session.answers.last.selectedIndex ? AnswerState.incorrect : AnswerState.disabled : session.hiddenOptions.contains(i) ? AnswerState.disabled : AnswerState.idle,
+                    onTap: session.isAnswered || session.hiddenOptions.contains(i) ? null : () => vm.answer(i)),
                 ),
               ])),
+              SizedBox(height: s.md),
+              Wrap(spacing: s.sm, runSpacing: s.sm, children: [
+                OutlinedButton(onPressed: session.isAnswered || session.fiftyFiftyUsed ? null : vm.useFiftyFifty, child: const Text('50/50')),
+                OutlinedButton(onPressed: session.isAnswered || session.skipUsed ? null : vm.skip, child: const Text('Skip')),
+              ]),
               SizedBox(height: s.md),
               if (session.isAnswered) FilledButton(onPressed: completing ? null : next,
                 child: Text(session.index == session.questions.length - 1 ? 'Finish' : 'Next question')),

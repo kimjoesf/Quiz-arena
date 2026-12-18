@@ -60,6 +60,14 @@ class QuizViewModel extends ChangeNotifier {
     if (_disposed || loading || paused || handover || session == null) return;
     if (session!.answer(index, remaining, timeout: timeout)) { _stopTimer(); notifyListeners(); }
   }
+  void useFiftyFifty() {
+    if (paused || handover || session == null || loading) return;
+    if (session!.useFiftyFifty()) notifyListeners();
+  }
+  void skip() {
+    if (paused || handover || session == null || loading) return;
+    if (session!.skip(remaining)) { _stopTimer(); notifyListeners(); }
+  }
   void next() {
     if (session == null || paused || handover || !session!.isAnswered || result != null) return;
     session!.next();

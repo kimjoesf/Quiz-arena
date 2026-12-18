@@ -69,6 +69,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
       Provider.value(value: widget.deps.settings),
       Provider.value(value: widget.deps.matches),
       Provider.value(value: widget.deps.categories),
+      Provider.value(value: widget.deps.questions),
       Provider.value(value: widget.deps.packs),
       ChangeNotifierProvider.value(value: _auth),
       Provider.value(value: widget.deps.challenges),

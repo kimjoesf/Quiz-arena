@@ -10,6 +10,7 @@ import '../data/datasources/otdb_api.dart';
 import '../data/datasources/pack_local_data_source.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/category_repository.dart';
+import '../data/repositories/quiz_question_repository.dart';
 import '../data/repositories/challenge_repository.dart';
 import '../data/repositories/leaderboard_repository.dart';
 import '../data/repositories/match_repository.dart';
@@ -28,6 +29,7 @@ class AppDependencies {
     required this.matches,
     required this.auth,
     required this.categories,
+    required this.questions,
     required this.packs,
     required this.challenges,
     required this.leaderboards,
@@ -37,6 +39,7 @@ class AppDependencies {
   final MatchRepository matches;
   final AuthRepository auth;
   final CategoryRepository categories;
+  final QuizQuestionRepository questions;
   final PackRepository packs;
   final ChallengeRepository challenges;
   final LeaderboardRepository leaderboards;
@@ -57,6 +60,7 @@ class AppDependencies {
         local: local,
         settings: settings,
       ),
+      questions: QuizQuestionRepository(OtdbApi(dio)),
       categories: CategoryRepository(OtdbApi(dio), CategoryLocalDataSource(db)),
       packs: PackRepository(PackLocalDataSource(db)),
       // Member 4's competition screens still use their sample data.

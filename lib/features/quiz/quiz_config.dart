@@ -1,11 +1,9 @@
-// UI-only configuration. Repository-backed models belong to later milestones.
+import '../../data/models/category.dart';
+import '../../data/models/question.dart';
 enum QuizMode { solo, daily, passPlay, pack, challenge }
 
-class PreviewCategory {
-  const PreviewCategory(this.id, this.shortName);
-  final String id;
-  final String shortName;
-  String get name => shortName;
+extension QuizCategoryName on Category {
+  String get shortName => name;
 }
 
 class QuizConfig {
@@ -16,12 +14,20 @@ class QuizConfig {
     this.amount = 10,
     this.playerNames = const [],
     this.opponent = '',
+    this.questions = const [],
+    this.packId,
+    this.challengeId,
+    this.dailyDate,
   });
   final QuizMode mode;
-  final PreviewCategory category;
+  final Category category;
   final String difficulty;
   final int amount;
   final List<String> playerNames;
   final String opponent;
+  final List<Question> questions;
+  final String? packId;
+  final String? challengeId;
+  final DateTime? dailyDate;
   String get categoryName => category.shortName;
 }

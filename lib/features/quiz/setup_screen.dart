@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/repositories/category_repository.dart';
 import 'preview/preview_widgets.dart';
 import 'quiz_config.dart';
+import '../../data/models/category.dart';
 import 'setup_view_model.dart';
 
 const double _categoryPickerHeight = 300;
@@ -141,7 +142,7 @@ class _CategoryCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
   });
-  final PreviewCategory category;
+  final Category category;
   final bool selected;
   final VoidCallback onTap;
 

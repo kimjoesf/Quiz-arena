@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/errors/app_exception.dart';
 import '../../data/repositories/category_repository.dart';
 import 'quiz_config.dart';
+import '../../data/models/category.dart';
 
 // State of the Game Setup screen. The categories come from the Open Trivia DB
 // API through CategoryRepository (with the SQLite copy when offline).
@@ -11,7 +12,7 @@ class SetupViewModel extends ChangeNotifier {
   final QuizMode mode;
   final CategoryRepository categoryRepository;
 
-  List<PreviewCategory> categories = [];
+  List<Category> categories = [];
   bool loadingCategories = true;
   String? error;
 
@@ -22,7 +23,7 @@ class SetupViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       final list = await categoryRepository.getCategories();
-      categories = [for (final c in list) PreviewCategory(c.id, c.name)];
+      categories = list;
     } on AppException catch (e) {
       error = e.message;
     }
@@ -30,7 +31,7 @@ class SetupViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  PreviewCategory? selected;
+  Category? selected;
   String difficulty = 'medium';
   int amount = 10;
   String search = '';
@@ -38,7 +39,7 @@ class SetupViewModel extends ChangeNotifier {
   final names = ['', ''];
   bool get starting => false;
   Duration get estimatedDuration => Duration(seconds: 20 * amount);
-  List<PreviewCategory> get filtered => categories
+  List<Category> get filtered => categories
       .where((c) => c.name.toLowerCase().contains(search.trim().toLowerCase()))
       .toList();
 
@@ -58,7 +59,7 @@ class SetupViewModel extends ChangeNotifier {
   }
 
   bool get canStart => validationError == null;
-  void select(PreviewCategory value) {
+  void select(Category value) {
     selected = value;
     notifyListeners();
   }

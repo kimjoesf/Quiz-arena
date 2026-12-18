@@ -39,6 +39,7 @@ class _SetupView extends StatelessWidget {
   String get _title => switch (mode) {
     QuizMode.passPlay => 'Pass & Play',
     QuizMode.challenge => 'Challenge a Friend',
+    QuizMode.daily => 'Daily Quiz',
     _ => 'Solo Quiz',
   };
 
@@ -262,7 +263,7 @@ class _ConfigPanel extends StatelessWidget {
               ),
           ],
           selected: {vm.difficulty},
-          onSelectionChanged: (v) => vm.setDifficulty(v.first),
+          onSelectionChanged: mode == QuizMode.daily ? null : (v) => vm.setDifficulty(v.first),
         ),
         SizedBox(height: s.md),
         Text('Number of questions', style: context.text.titleMedium),
@@ -273,7 +274,7 @@ class _ConfigPanel extends StatelessWidget {
               ButtonSegment(value: n, label: Text('$n')),
           ],
           selected: {vm.amount},
-          onSelectionChanged: (v) => vm.setAmount(v.first),
+          onSelectionChanged: mode == QuizMode.daily ? null : (v) => vm.setAmount(v.first),
         ),
         SizedBox(height: s.md),
         Card(

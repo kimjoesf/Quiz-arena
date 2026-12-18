@@ -13,14 +13,24 @@ class QuizMatchSaver {
   final PlayerProfile player;
   final String matchId = const Uuid().v4();
   bool saved = false;
+  static final Set<String> _dailySaving = {};
   Future<void>? _pending;
   Future<void> save(QuizResult result) async {
     if (saved || result.isMultiplayer) return;
     if (_pending != null) return _pending!;
+    final daily = result.config.mode == QuizMode.daily;
+    if (daily && !_dailySaving.add(player.id)) throw StateError('A daily result is already being saved.');
     _pending = _save(result);
-    try { await _pending; saved = true; } finally { _pending = null; }
+    try { await _pending; saved = true; } finally { _pending = null; if (daily) _dailySaving.remove(player.id); }
   }
   Future<void> _save(QuizResult result) async {
+    if (result.config.mode == QuizMode.daily) {
+      final now = DateTime.now(); final day = result.config.dailyDate;
+      if (day == null || day.year != now.year || day.month != now.month || day.day != now.day) {
+        throw StateError("This daily quiz has expired. Start today's quiz from Home.");
+      }
+      if (await matches.isDailyDoneToday(player.id)) throw StateError("Today's daily quiz is already complete.");
+    }
     final localPlayer = await matches.getPlayer(player.id);
     if (localPlayer == null) throw StateError('Your local profile is unavailable. Sign in again.');
     final best = result.players.first;

@@ -25,6 +25,11 @@ class SetupViewModel extends ChangeNotifier {
     try {
       final list = await categoryRepository.getCategories();
       categories = list;
+      if (mode == QuizMode.daily && categories.isNotEmpty) {
+        final sorted = List<Category>.of(categories)..sort((a,b) => a.id.compareTo(b.id));
+        final day = DateTime.utc(dailyDate.year, dailyDate.month, dailyDate.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+        selected = sorted[day % sorted.length];
+      }
     } on AppException catch (e) {
       error = e.message;
     } catch (e) {
@@ -36,6 +41,7 @@ class SetupViewModel extends ChangeNotifier {
   }
 
   Category? selected;
+  final DateTime dailyDate = DateTime.now();
   String difficulty = 'medium';
   int amount = 10;
   String search = '';
@@ -58,6 +64,7 @@ class SetupViewModel extends ChangeNotifier {
 
   bool get canStart => !loadingCategories && validationError == null;
   void select(Category value) {
+    if (mode == QuizMode.daily) return;
     selected = value;
     notifyListeners();
   }
@@ -68,11 +75,13 @@ class SetupViewModel extends ChangeNotifier {
   }
 
   void setDifficulty(String value) {
+    if (mode == QuizMode.daily) return;
     difficulty = value;
     notifyListeners();
   }
 
   void setAmount(int value) {
+    if (mode == QuizMode.daily) return;
     amount = value;
     notifyListeners();
   }
@@ -114,5 +123,6 @@ class SetupViewModel extends ChangeNotifier {
               ? List.unmodifiable(names.map((n) => n.trim()))
               : const [],
           opponent: opponent.trim(),
+          dailyDate: mode == QuizMode.daily ? dailyDate : null,
         );
 }

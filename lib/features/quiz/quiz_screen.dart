@@ -33,7 +33,15 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     saver = QuizMatchSaver(context.read<MatchRepository>(), context.read<AuthViewModel>().player!);
     vm = QuizViewModel(config: widget.config, questions: context.read<QuizQuestionRepository>());
-    vm.load();
+    load();
+  }
+  Future<void> load() async {
+    if (widget.config.mode == QuizMode.daily && await saver.matches.isDailyDoneToday(saver.player.id)) {
+      if (!mounted) return;
+      vm.loading = false; vm.error = "You have already completed today's daily quiz."; vm.notifyListeners();
+      return;
+    }
+    if (mounted) await vm.load();
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -81,7 +89,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
             icon: Icon(vm.paused ? Icons.play_arrow : Icons.pause))]),
         body: vm.loading ? const Center(child: CircularProgressIndicator())
           : vm.error != null ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(vm.error!),
-              TextButton(onPressed: vm.load, child: const Text('Retry'))]))
+              TextButton(onPressed: load, child: const Text('Retry'))]))
           : session == null ? const Center(child: Text('No questions available'))
           : vm.handover ? Center(child: Padding(padding: EdgeInsets.all(s.lg), child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('Pass the device to ${vm.playerName}', style: context.text.headlineSmall),

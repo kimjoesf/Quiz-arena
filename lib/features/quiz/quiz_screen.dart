@@ -83,11 +83,15 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
           : vm.error != null ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(vm.error!),
               TextButton(onPressed: vm.load, child: const Text('Retry'))]))
           : session == null ? const Center(child: Text('No questions available'))
+          : vm.handover ? Center(child: Padding(padding: EdgeInsets.all(s.lg), child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Pass the device to ${vm.playerName}', style: context.text.headlineSmall),
+              SizedBox(height: s.md), FilledButton(onPressed: vm.paused ? null : vm.ready, child: const Text('I am ready')),
+            ])))
           : SingleChildScrollView(child: QuizContent(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             LinearProgressIndicator(value: (session.index + (session.isAnswered ? 1 : 0)) / session.questions.length),
             SizedBox(height: s.md),
             Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: s.sm, children: [
-              Text('Question ${session.index + 1}/${session.questions.length}', style: context.text.titleMedium),
+              Text('${widget.config.mode == QuizMode.passPlay ? '${vm.playerName} - ' : ''}Question ${session.index + 1}/${session.questions.length}', style: context.text.titleMedium),
               Text('${session.score} pts', style: context.text.titleLarge),
               QuizCountdown(fraction: vm.remaining.inMilliseconds / vm.rules.questionTime.inMilliseconds,
                 seconds: (vm.remaining.inMilliseconds / 1000).ceil()),

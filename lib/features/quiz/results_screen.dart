@@ -202,6 +202,12 @@ class _Ranking extends StatelessWidget {
   const _Ranking({required this.players});
   final List<PlayerResult> players;
 
+  String _winnerText() {
+    final first = players.first;
+    final tied = players.where((p) => p.score == first.score && p.correct == first.correct && p.durationMs == first.durationMs).toList();
+    if (tied.length > 1) return 'Draw: ${tied.map((p) => p.name).join(', ')}';
+    return 'Winner: ${first.name}';
+  }
   @override
   Widget build(BuildContext context) {
     final s = context.spacing;
@@ -209,7 +215,7 @@ class _Ranking extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Winner: ${players.first.name}',
+          _winnerText(),
           textAlign: TextAlign.center,
           style: context.text.headlineMedium,
         ),

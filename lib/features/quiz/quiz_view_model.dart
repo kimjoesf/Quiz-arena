@@ -27,7 +27,11 @@ class QuizViewModel extends ChangeNotifier {
     final ms = (_budget - _clock.elapsed).inMilliseconds;
     return Duration(milliseconds: ms.clamp(0, rules.questionTime.inMilliseconds));
   }
-  String get playerName => 'You';
+  int _playerIndex = 0;
+  final List<PlayerResult> _players = [];
+  String get playerName => config.mode == QuizMode.passPlay ? config.playerNames[_playerIndex] : 'You';
+  void ready() { if (!handover) return; handover = false; _startTimer(); notifyListeners(); }
+
   Future<void> load() async {
     final generation = ++_generation;
     _stopTimer(); loading = true; error = null; notifyListeners();
@@ -36,6 +40,11 @@ class QuizViewModel extends ChangeNotifier {
         categoryId: config.category.id, difficulty: config.difficulty, amount: config.amount);
       QuizQuestionRepository.validate(list);
       if (_disposed || generation != _generation) return;
+      if (config.mode == QuizMode.passPlay && (config.playerNames.length < 2 || config.playerNames.length > 4)) {
+        throw const AppException('Pass & Play needs 2-4 players.');
+      }
+      _players.clear(); _playerIndex = 0;
+      handover = config.mode == QuizMode.passPlay;
       session = GameSession(list, rules: rules)..start();
       result = null; _startTimer();
     } catch (e) {
@@ -73,8 +82,19 @@ class QuizViewModel extends ChangeNotifier {
     session!.next();
     if (session!.state == GameState.finished) {
       _stopTimer();
-      result = QuizResult(config: config, players: [PlayerResult(name: playerName,
-        answers: session!.answers, bestStreak: session!.bestStreak)]);
+      _players.add(PlayerResult(name: playerName, answers: session!.answers, bestStreak: session!.bestStreak));
+      if (config.mode == QuizMode.passPlay && _playerIndex + 1 < config.playerNames.length) {
+        _playerIndex++; handover = true;
+        session = GameSession(session!.questions, rules: rules)..start();
+        _startTimer();
+      } else {
+        _players.sort((a, b) {
+          final score = b.score.compareTo(a.score); if (score != 0) return score;
+          final correct = b.correct.compareTo(a.correct); if (correct != 0) return correct;
+          return a.durationMs.compareTo(b.durationMs);
+        });
+        result = QuizResult(config: config, players: _players);
+      }
     } else if (!session!.isAnswered) { _startTimer(); }
     notifyListeners();
   }

@@ -1,237 +1,103 @@
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../../data/repositories/quiz_question_repository.dart';
 import 'preview/answer_widgets.dart';
 import 'preview/preview_widgets.dart';
-import '../../core/theme/app_theme.dart';
 import 'quiz_config.dart';
+import 'quiz_result.dart';
+import 'quiz_view_model.dart';
 
-// MS1 presentation state only. The real timer/scoring engine is added later.
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key, required this.config, required this.onResults});
   final QuizConfig config;
-  final VoidCallback onResults;
+  final ValueChanged<QuizResult> onResults;
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
-
-class _QuizScreenState extends State<QuizScreen> {
-  int? selected;
-  bool fiftyFifty = false;
-  bool skipped = false;
-  bool paused = false;
-  bool handover = false;
-  static const options = ['Mars', 'Venus', 'Jupiter', 'Saturn'];
-
+class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
+  late final QuizViewModel vm;
+  bool _resumeAfterLifecycle = false;
+  bool _leaving = false;
+  bool completing = false;
+  String? completionError;
   @override
   void initState() {
     super.initState();
-    handover = widget.config.mode == QuizMode.passPlay;
+    WidgetsBinding.instance.addObserver(this);
+    vm = QuizViewModel(config: widget.config, questions: context.read<QuizQuestionRepository>());
+    vm.load();
   }
-
-  Future<bool> _confirmQuit() async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Leave quiz?'),
-          content: const Text(
-            'Return to setup and leave this question preview?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep playing'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Leave'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  Future<void> _leave() async {
-    if (await _confirmQuit() && mounted) Navigator.pop(context);
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final s = context.spacing;
-    final answered = selected != null || skipped;
-    final blocked = answered || paused;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leave();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Quiz'),
-          leading: IconButton(
-            tooltip: 'Leave quiz',
-            onPressed: _leave,
-            icon: const Icon(Icons.close),
-          ),
-          actions: [
-            IconButton(
-              tooltip: paused ? 'Resume' : 'Pause',
-              onPressed: () => setState(() => paused = !paused),
-              icon: Icon(paused ? Icons.play_arrow : Icons.pause),
-            ),
-          ],
-        ),
-        body: SingleChildScrollView(
-          child: QuizContent(
-            child: handover
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Icon(
-                        Icons.people_alt_outlined,
-                        size: 64,
-                        color: context.colors.primary,
-                      ),
-                      SizedBox(height: s.md),
-                      Text(
-                        'Pass the device to ${widget.config.playerNames.first}',
-                        style: context.text.headlineSmall,
-                      ),
-                      SizedBox(height: s.md),
-                      FilledButton(
-                        onPressed: () => setState(() => handover = false),
-                        child: const Text('I am ready'),
-                      ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LinearProgressIndicator(value: 1 / widget.config.amount),
-                      SizedBox(height: s.md),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: s.md,
-                        runSpacing: s.sm,
-                        children: [
-                          Text(
-                            'Question 1/${widget.config.amount}',
-                            style: context.text.titleMedium,
-                          ),
-                          Text('0 pts', style: context.text.titleLarge),
-                          const QuizCountdown(fraction: 0.7, seconds: 14),
-                        ],
-                      ),
-                      SizedBox(height: s.sm),
-                      Wrap(
-                        spacing: s.sm,
-                        children: [
-                          Chip(label: Text(widget.config.categoryName)),
-                          Chip(label: Text(widget.config.difficulty)),
-                        ],
-                      ),
-                      SizedBox(height: s.md),
-                      Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(s.lg),
-                          child: Text(
-                            paused
-                                ? 'Quiz paused'
-                                : 'Which planet is known as the Red Planet?',
-                            style: context.text.headlineSmall,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: s.md),
-                      if (!paused) ...[
-                        if (answered)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: s.sm),
-                            child: Text(
-                              skipped
-                                  ? 'Skipped'
-                                  : selected == 0
-                                  ? 'Correct!'
-                                  : 'Incorrect. The answer is Mars.',
-                              style: context.text.titleMedium?.copyWith(
-                                color: selected == 0
-                                    ? context.quizColors.success
-                                    : context.colors.error,
-                              ),
-                            ),
-                          ),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final width = context.isWide
-                                ? (constraints.maxWidth - s.sm) / 2
-                                : constraints.maxWidth;
-                            return Wrap(
-                              spacing: s.sm,
-                              runSpacing: s.sm,
-                              children: [
-                                for (var i = 0; i < options.length; i++)
-                                  SizedBox(
-                                    width: width,
-                                    child: AnswerOption(
-                                      letter: String.fromCharCode(65 + i),
-                                      text: options[i],
-                                      state: answered && i == 0
-                                          ? AnswerState.correct
-                                          : selected == i
-                                          ? AnswerState.incorrect
-                                          : answered || (fiftyFifty && i > 1)
-                                          ? AnswerState.disabled
-                                          : AnswerState.idle,
-                                      onTap: blocked || (fiftyFifty && i > 1)
-                                          ? null
-                                          : () => setState(() => selected = i),
-                                    ),
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                      SizedBox(height: s.md),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: s.sm,
-                        runSpacing: s.sm,
-                        children: [
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(120, 48),
-                            ),
-                            onPressed: blocked || fiftyFifty
-                                ? null
-                                : () => setState(() => fiftyFifty = true),
-                            icon: const Icon(Icons.filter_2_rounded),
-                            label: const Text('50/50'),
-                          ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(120, 48),
-                            ),
-                            onPressed: blocked
-                                ? null
-                                : () => setState(() => skipped = true),
-                            icon: const Icon(Icons.skip_next_rounded),
-                            label: const Text('Skip'),
-                          ),
-                          const PreviewVoiceButton(readAloud: true),
-                          const PreviewVoiceButton(),
-                        ],
-                      ),
-                      SizedBox(height: s.lg),
-                      FilledButton(
-                        onPressed: widget.onResults,
-                        child: const Text('View sample results'),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_resumeAfterLifecycle) { _resumeAfterLifecycle = false; vm.resume(); }
+    } else if (!vm.paused) { _resumeAfterLifecycle = true; vm.pause(); }
   }
+  @override
+  void dispose() { WidgetsBinding.instance.removeObserver(this); vm.dispose(); super.dispose(); }
+  Future<void> leave() async {
+    final alreadyPaused = vm.paused;
+    vm.pause();
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Leave quiz?'), content: const Text('Your unfinished game will not be saved.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Keep playing')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Leave'))]));
+    if (!mounted) return;
+    if (confirmed == true) {
+      setState(() => _leaving = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.pop(context); });
+    } else if (!alreadyPaused) { vm.resume(); }
+  }
+  Future<void> next() async {
+    if (completing) return;
+    vm.next();
+    if (vm.result == null) return;
+    setState(() => completing = true);
+    widget.onResults(vm.result!);
+  }
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: vm, builder: (context, _) {
+    final s = context.spacing;
+    final session = vm.session;
+    return PopScope(canPop: _leaving, onPopInvokedWithResult: (didPop, _) { if (!didPop && !completing) leave(); },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Quiz'), leading: IconButton(tooltip: 'Leave quiz', onPressed: completing ? null : leave, icon: const Icon(Icons.close)),
+          actions: [IconButton(tooltip: vm.paused ? 'Resume' : 'Pause', onPressed: vm.paused ? vm.resume : vm.pause,
+            icon: Icon(vm.paused ? Icons.play_arrow : Icons.pause))]),
+        body: vm.loading ? const Center(child: CircularProgressIndicator())
+          : vm.error != null ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(vm.error!),
+              TextButton(onPressed: vm.load, child: const Text('Retry'))]))
+          : session == null ? const Center(child: Text('No questions available'))
+          : SingleChildScrollView(child: QuizContent(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            LinearProgressIndicator(value: (session.index + (session.isAnswered ? 1 : 0)) / session.questions.length),
+            SizedBox(height: s.md),
+            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: s.sm, children: [
+              Text('Question ${session.index + 1}/${session.questions.length}', style: context.text.titleMedium),
+              Text('${session.score} pts', style: context.text.titleLarge),
+              QuizCountdown(fraction: vm.remaining.inMilliseconds / vm.rules.questionTime.inMilliseconds,
+                seconds: (vm.remaining.inMilliseconds / 1000).ceil()),
+            ]),
+            SizedBox(height: s.md),
+            Text('${widget.config.categoryName} - ${widget.config.difficulty}', style: context.text.bodyMedium),
+            SizedBox(height: s.md),
+            Card(child: Padding(padding: EdgeInsets.all(s.lg), child: Text(vm.paused ? 'Quiz paused' : session.current.text, style: context.text.headlineSmall))),
+            SizedBox(height: s.md),
+            if (!vm.paused) ...[
+              if (session.isAnswered) Text(session.answers.last.isTimeout ? "Time's up!" : session.answers.last.isSkipped ? 'Skipped' : session.answers.last.isCorrect ? 'Correct! +${session.answers.last.points}' : 'Incorrect', style: context.text.titleMedium),
+              LayoutBuilder(builder: (context, constraints) => Wrap(spacing: s.sm, runSpacing: s.sm, children: [
+                for (var i = 0; i < session.current.options.length; i++) SizedBox(
+                  width: context.isWide ? (constraints.maxWidth - s.sm) / 2 : constraints.maxWidth,
+                  child: AnswerOption(letter: String.fromCharCode(65 + i), text: session.current.options[i],
+                    state: session.isAnswered ? i == session.current.correctIndex ? AnswerState.correct : i == session.answers.last.selectedIndex ? AnswerState.incorrect : AnswerState.disabled : AnswerState.idle,
+                    onTap: session.isAnswered ? null : () => vm.answer(i)),
+                ),
+              ])),
+              SizedBox(height: s.md),
+              if (session.isAnswered) FilledButton(onPressed: completing ? null : next,
+                child: Text(session.index == session.questions.length - 1 ? 'Finish' : 'Next question')),
+            ],
+          ]))),
+      ));
+  });
 }

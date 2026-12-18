@@ -12,7 +12,7 @@ import '../../features/packs/pack_editor_screen.dart';
 import '../../features/packs/packs_screen.dart';
 import '../../features/packs/shared_packs_screen.dart';
 import '../../features/profile/profile_screen.dart';
-import '../../features/quiz/preview/sample_results.dart';
+import '../../features/quiz/quiz_result.dart';
 import '../../features/quiz/quiz_config.dart';
 import '../../features/quiz/quiz_screen.dart';
 import '../../features/quiz/results_screen.dart';
@@ -86,9 +86,9 @@ GoRouter createRouter(AuthViewModel auth) => GoRouter(
         final config = state.extra! as QuizConfig;
         return QuizScreen(
           config: config,
-          onResults: () => context.pushReplacement(
+          onResults: (result) => context.pushReplacement(
             '/results',
-            extra: QuizResult.sample(config),
+            extra: result,
           ),
         );
       },

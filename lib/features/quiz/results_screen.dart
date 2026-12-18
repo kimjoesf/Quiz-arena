@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'preview/preview_widgets.dart';
-import 'preview/sample_results.dart';
+import 'quiz_result.dart';
 import 'quiz_config.dart';
 
 // Results layout adapted from the complete project. No saving or XP writes.

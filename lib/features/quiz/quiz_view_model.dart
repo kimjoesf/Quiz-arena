@@ -37,7 +37,7 @@ class QuizViewModel extends ChangeNotifier {
       QuizQuestionRepository.validate(list);
       if (_disposed || generation != _generation) return;
       session = GameSession(list, rules: rules)..start();
-      result = null; paused = false; _startTimer();
+      result = null; _startTimer();
     } catch (e) {
       if (!_disposed && generation == _generation) {
         error = e is AppException ? e.message : 'The quiz could not be loaded. Please try again.';
@@ -61,7 +61,7 @@ class QuizViewModel extends ChangeNotifier {
     if (session!.answer(index, remaining, timeout: timeout)) { _stopTimer(); notifyListeners(); }
   }
   void next() {
-    if (session == null || paused || handover) return;
+    if (session == null || paused || handover || !session!.isAnswered || result != null) return;
     session!.next();
     if (session!.state == GameState.finished) {
       _stopTimer();

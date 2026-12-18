@@ -7,6 +7,11 @@ import 'preview/preview_widgets.dart';
 import 'quiz_config.dart';
 import 'quiz_result.dart';
 import 'quiz_view_model.dart';
+import 'quiz_match_saver.dart';
+import '../auth/auth_view_model.dart';
+import '../home/home_view_model.dart';
+import '../profile/profile_view_model.dart';
+import '../../data/repositories/match_repository.dart';
 
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key, required this.config, required this.onResults});
@@ -17,6 +22,7 @@ class QuizScreen extends StatefulWidget {
 }
 class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   late final QuizViewModel vm;
+  late final QuizMatchSaver saver;
   bool _resumeAfterLifecycle = false;
   bool _leaving = false;
   bool completing = false;
@@ -25,6 +31,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    saver = QuizMatchSaver(context.read<MatchRepository>(), context.read<AuthViewModel>().player!);
     vm = QuizViewModel(config: widget.config, questions: context.read<QuizQuestionRepository>());
     vm.load();
   }
@@ -54,7 +61,14 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     vm.next();
     if (vm.result == null) return;
     setState(() => completing = true);
-    widget.onResults(vm.result!);
+    try {
+      await saver.save(vm.result!);
+      if (!mounted) return;
+      await Future.wait([context.read<HomeViewModel>().load(), context.read<ProfileViewModel>().load()]);
+      if (mounted) widget.onResults(vm.result!);
+    } catch (e) {
+      if (mounted) setState(() { completing = false; completionError = 'Could not save your result. Tap Finish to retry.'; });
+    }
   }
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: vm, builder: (context, _) {
@@ -99,6 +113,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                 OutlinedButton(onPressed: session.isAnswered || session.skipUsed ? null : vm.skip, child: const Text('Skip')),
               ]),
               SizedBox(height: s.md),
+              if (completionError != null) Text(completionError!, style: context.text.bodyMedium?.copyWith(color: context.colors.error)),
               if (session.isAnswered) FilledButton(onPressed: completing ? null : next,
                 child: Text(session.index == session.questions.length - 1 ? 'Finish' : 'Next question')),
             ],

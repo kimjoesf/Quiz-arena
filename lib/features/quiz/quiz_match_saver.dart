@@ -26,7 +26,6 @@ class QuizMatchSaver {
   int? xpEarned;
   final MatchRepository matches;
   final ChallengeRepository? challenges;
-  bool _localSaved = false;
   final PlayerProfile player;
   final String matchId = const Uuid().v4();
   bool saved = false;
@@ -65,7 +64,7 @@ class QuizMatchSaver {
     if (daily && !_dailySaving.add(player.id)) {
       throw StateError('A daily result is already being saved.');
     }
-    _pending = _saveAndSubmit(result);
+    _pending = _saveOnce(result);
     try {
       await _pending;
       saved = true;
@@ -75,28 +74,13 @@ class QuizMatchSaver {
     }
   }
 
-  Future<void> _saveAndSubmit(QuizResult result) async {
-    final id = result.config.challengeId;
+  Future<void> _saveOnce(QuizResult result) async {
     if (result.config.mode == QuizMode.challenge) {
-      final challenge = id == null ? null : await challenges?.findById(id);
-      if (challenge == null ||
-          challenge.hasMyResult ||
-          challenge.status == ChallengeStatus.declined ||
-          (challenge.createdAt != null &&
-              DateTime.now().isAfter(
-                challenge.createdAt!.add(const Duration(days: 7)),
-              ))) {
-        throw StateError('This challenge is unavailable or already completed.');
-      }
-    }
-    if (!_localSaved) {
-      await _save(result);
-      _localSaved = true;
-    }
-    if (result.config.mode == QuizMode.challenge) {
+      // Another device may have finished while this quiz was open.
+      await checkCanPlay(result.config);
       final best = result.players.first;
       final recorded = await challenges!.recordAttempt(
-        id!,
+        result.config.challengeId!,
         score: best.score,
         timeMs: best.durationMs,
         questions: [
@@ -115,9 +99,10 @@ class QuizMatchSaver {
         throw StateError('A result already exists for this challenge.');
       }
     }
+    await _saveLocal(result);
   }
 
-  Future<void> _save(QuizResult result) async {
+  Future<void> _saveLocal(QuizResult result) async {
     if (result.config.mode == QuizMode.daily) {
       final now = DateTime.now();
       final day = result.config.dailyDate;

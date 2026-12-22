@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/data/datasources/match_local_data_source.dart';
+import 'package:quiz_arena/data/models/challenge.dart';
 import 'package:quiz_arena/data/models/player_profile.dart';
+import 'package:quiz_arena/data/repositories/challenge_repository.dart';
+import 'package:quiz_arena/domain/progression.dart';
 import 'package:quiz_arena/data/repositories/match_repository.dart';
 import 'package:quiz_arena/features/quiz/quiz_config.dart';
 import 'package:quiz_arena/features/quiz/quiz_match_saver.dart';
@@ -9,7 +12,89 @@ import 'package:quiz_arena/features/quiz/quiz_result.dart';
 import '../member5/test_db.dart';
 import 'gameplay_test.dart' show question, category;
 
+// Simulate a server that has already accepted the attempt on another device.
+class TestChallenges extends ChallengeRepository {
+  TestChallenges()
+    : super(
+        seed: [],
+        loadQuestions: (_, _, count) async => List.filled(count, question),
+      );
+
+  int submissions = 0;
+  @override
+  Future<bool> recordAttempt(
+    String id, {
+    required int score,
+    required int timeMs,
+    required List<ChallengeQuestion> questions,
+  }) async {
+    submissions++;
+    return false;
+  }
+}
+
+Future<QuizResult> challengeResult(TestChallenges challenges) async {
+  final challenge = await challenges.sendChallenge(
+    opponentName: 'Grace',
+    category: 'Science',
+    difficulty: 'easy',
+    questionCount: 5,
+  );
+  return QuizResult(
+    config: QuizConfig(
+      mode: QuizMode.challenge,
+      category: category,
+      challengeId: challenge.id,
+      questions: challenge.playableQuestions,
+      amount: 5,
+    ),
+    players: [
+      PlayerResult(
+        name: 'Tester',
+        bestStreak: 5,
+        answers: [
+          for (final q in challenge.playableQuestions)
+            AnswerRecord(
+              question: q,
+              selectedIndex: 0,
+              timeTakenMs: 3000,
+              points: 185,
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
 void main() {
+  final signedIn = PlayerProfile(
+    id: 'p1',
+    nickname: 'Tester',
+    email: 'a@b.com',
+    createdAt: DateTime(2026),
+  );
+  test('rejected challenge gives no XP, history or queued score', () async {
+    final db = await openTestDb();
+    addTearDown(db.close);
+    final matches = MatchRepository(MatchLocalDataSource(db));
+    await matches.savePlayer(testPlayer(xp: 120));
+    final challenges = TestChallenges();
+    final result = await challengeResult(challenges);
+    final saver = QuizMatchSaver(
+      matches,
+      signedIn,
+      challenges: challenges,
+      applyProgress: Progression.applyQuizResult,
+    );
+
+    await expectLater(saver.save(result), throwsStateError);
+    expect(challenges.submissions, 1);
+    expect((await matches.getPlayer('p1'))!.xp, 120);
+    expect(await matches.getMatches('p1'), isEmpty);
+    expect(await matches.countPendingScores(), 0);
+    expect(saver.xpEarned, isNull);
+  });
+
   test(
     'guest saves remain local and daily completion cannot be submitted again',
     () async {

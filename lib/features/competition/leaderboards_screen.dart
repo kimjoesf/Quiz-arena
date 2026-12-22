@@ -83,6 +83,24 @@ class _Body extends StatelessWidget {
     if (vm.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
+    if (vm.requiresSignIn) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.lock_outline, size: 48),
+              SizedBox(height: 12),
+              Text(
+                'Sign in to view global and weekly leaderboards.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (vm.errorMessage != null) {
       return Center(
         child: Padding(
@@ -93,6 +111,9 @@ class _Body extends StatelessWidget {
               Text(vm.errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(160, 48),
+                ),
                 onPressed: vm.refresh,
                 icon: const Icon(Icons.refresh),
                 label: const Text('Try again'),

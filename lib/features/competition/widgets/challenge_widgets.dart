@@ -88,6 +88,9 @@ class ChallengeCard extends StatelessWidget {
                       ),
                     if (onAccept != null)
                       FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                        ),
                         onPressed: onAccept,
                         child: const Text('Accept'),
                       ),

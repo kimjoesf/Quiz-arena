@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/leaderboard_repository.dart';
 import 'package:quiz_arena/features/competition/challenge_detail_screen.dart';
@@ -19,12 +20,8 @@ Widget _host({required Widget child, ThemeMode mode = ThemeMode.light}) {
       Provider.value(value: ChallengeRepository()),
     ],
     child: MaterialApp(
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
       themeMode: mode,
       home: child,
     ),

@@ -94,6 +94,9 @@ class ChallengesScreen extends StatelessWidget {
                     Text(vm.errorMessage!, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(160, 48),
+                      ),
                       onPressed: vm.refresh,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Try again'),

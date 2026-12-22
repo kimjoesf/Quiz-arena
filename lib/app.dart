@@ -36,16 +36,17 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     widget.deps.settings,
   );
   late final AuthViewModel _auth = AuthViewModel(widget.deps.auth);
-  late final GoRouter _router = createRouter(_auth);
+  late final GoRouter _router;
   bool _playerDataLoaded = false;
   String? _lastPlayerId;
 
   @override
   void initState() {
     super.initState();
-    widget.deps.notifications.init(onTap: (route) => _router.go(route));
-    // Reload data only when the authenticated player actually changes.
+    // Keep activePlayer synced before GoRouter reacts to auth state changes.
     _auth.addListener(_reloadPlayer);
+    _router = createRouter(_auth);
+    widget.deps.notifications.init(onTap: (route) => _router.go(route));
   }
 
   void _reloadPlayer() {

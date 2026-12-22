@@ -58,13 +58,25 @@ class ChallengeRepository {
     return cloud.watchChallenges(player.id).asyncMap((rawList) async {
       final hydrated = <Challenge>[];
       for (final raw in rawList) {
-        final results = await cloudGuard(
-          () => cloud.getChallengeResults(raw.id),
-        );
+        final results = await _loadResults(cloud, raw);
         hydrated.add(raw.forViewer(player.id, results));
       }
       return hydrated;
     });
+  }
+
+  Future<Map<String, ChallengeResult>> _loadResults(
+    CloudDataSource cloud,
+    Challenge raw,
+  ) async {
+    // No player has completed this challenge yet, so skip the subcollection
+    // read (also avoids a permission race before a brand-new doc commits).
+    if (raw.completedBy.isEmpty) return const {};
+    try {
+      return await cloudGuard(() => cloud.getChallengeResults(raw.id));
+    } catch (_) {
+      return const {};
+    }
   }
 
   Future<List<Challenge>> fetchAll() async {
@@ -83,7 +95,7 @@ class ChallengeRepository {
 
     final raw = await cloudGuard(() => cloud.getChallenge(id));
     if (raw == null) return null;
-    final results = await cloudGuard(() => cloud.getChallengeResults(id));
+    final results = await _loadResults(cloud, raw);
     final uid = _viewer?.id ?? '';
     return uid.isEmpty ? raw : raw.forViewer(uid, results);
   }

@@ -31,6 +31,7 @@ class LeaderboardViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   List<RankedEntry> get ranked => _ranked;
   bool get isCloudBacked => _repository.isCloudBacked;
+  bool get requiresSignIn => isGuest && _repository.isCloudBacked;
 
   /// The top three players, shown as the podium.
   List<RankedEntry> get podium => _ranked.take(3).toList();
@@ -66,6 +67,12 @@ class LeaderboardViewModel extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _notify();
+    if (requiresSignIn) {
+      _ranked = const [];
+      _isLoading = false;
+      _notify();
+      return;
+    }
     try {
       final entries = await _repository.fetch(_period);
       _ranked = LeaderboardRules.rank(entries);

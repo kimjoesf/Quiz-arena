@@ -10,6 +10,7 @@ import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/repositories/quiz_question_repository.dart';
 import 'package:quiz_arena/domain/game_rules.dart';
 import 'package:quiz_arena/features/quiz/quiz_config.dart';
+import 'package:quiz_arena/features/quiz/quiz_result.dart';
 import 'package:quiz_arena/features/quiz/quiz_view_model.dart';
 
 const question = Question(
@@ -47,6 +48,28 @@ class DelayedSpeech extends SpeechService {
 }
 
 void main() {
+  test('equal players share a rank and faster answers break a tie', () {
+    PlayerResult player(String name, int ms) => PlayerResult(
+      name: name,
+      bestStreak: 0,
+      answers: [
+        AnswerRecord(
+          question: question,
+          selectedIndex: 1,
+          timeTakenMs: ms,
+          points: 0,
+        ),
+      ],
+    );
+    final players = [player('A', 900), player('B', 800), player('C', 800)]
+      ..sort(PlayerResult.compare);
+    final result = QuizResult(
+      config: const QuizConfig(mode: QuizMode.passPlay, category: category),
+      players: players,
+    );
+    expect(players.last.name, 'A');
+    expect(players.map(result.rankOf), [1, 1, 3]);
+  });
   test(
     'pause ignores late voice replies and read aloud skips removed options',
     () async {

@@ -278,13 +278,7 @@ class QuizViewModel extends ChangeNotifier {
         session = GameSession(session!.questions, rules: rules)..start();
         _startTimer();
       } else {
-        _players.sort((a, b) {
-          final score = b.score.compareTo(a.score);
-          if (score != 0) return score;
-          final correct = b.correct.compareTo(a.correct);
-          if (correct != 0) return correct;
-          return a.durationMs.compareTo(b.durationMs);
-        });
+        _players.sort(PlayerResult.compare);
         result = QuizResult(config: config, players: _players);
       }
     } else if (!session!.isAnswered) {

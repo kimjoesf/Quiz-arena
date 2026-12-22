@@ -32,6 +32,14 @@ class PlayerResult {
   final String name;
   final List<AnswerRecord> answers;
   final int bestStreak;
+  static int compare(PlayerResult a, PlayerResult b) {
+    final score = b.score.compareTo(a.score);
+    if (score != 0) return score;
+    final correct = b.correct.compareTo(a.correct);
+    if (correct != 0) return correct;
+    return a.durationMs.compareTo(b.durationMs);
+  }
+
   int get score => answers.fold(0, (total, answer) => total + answer.points);
   int get correct => answers.where((a) => a.isCorrect).length;
   int get skipped => answers.where((a) => a.isSkipped).length;
@@ -47,5 +55,9 @@ class QuizResult {
     : players = List.unmodifiable(players);
   final QuizConfig config;
   final List<PlayerResult> players;
+  int rankOf(PlayerResult player) =>
+      1 +
+      players.where((other) => PlayerResult.compare(other, player) < 0).length;
+
   bool get isMultiplayer => players.length > 1;
 }

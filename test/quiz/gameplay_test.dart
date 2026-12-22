@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:quiz_arena/core/services/speech_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/errors/app_exception.dart';
@@ -28,7 +31,53 @@ class TestApi extends OtdbApi {
   }) async => response;
 }
 
+class DelayedSpeech extends SpeechService {
+  final reply = Completer<String?>();
+  String? text;
+  @override
+  Future<String?> listen() => reply.future;
+  @override
+  Future<bool> speak(String message) async {
+    text = message;
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
 void main() {
+  test(
+    'pause ignores late voice replies and read aloud skips removed options',
+    () async {
+      final speech = DelayedSpeech();
+      final vm = QuizViewModel(
+        config: const QuizConfig(
+          mode: QuizMode.solo,
+          category: category,
+          amount: 5,
+        ),
+        questions: QuizQuestionRepository(TestApi()),
+        speech: speech,
+        readAloud: true,
+      );
+      addTearDown(vm.dispose);
+      await vm.load();
+      expect(speech.text, contains('Mars'));
+      final listening = vm.answerByVoice();
+      vm.pause();
+      vm.resume();
+      speech.reply.complete('A');
+      await listening;
+      expect(vm.session!.answers, isEmpty);
+      expect(vm.listening, isFalse);
+      vm.useFiftyFifty();
+      await vm.readQuestion();
+      for (final index in vm.session!.hiddenOptions) {
+        expect(speech.text, isNot(contains(question.options[index])));
+      }
+    },
+  );
   testWidgets('feedback waits while paused and manual next cancels the delay', (
     tester,
   ) async {

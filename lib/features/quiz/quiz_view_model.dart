@@ -54,6 +54,7 @@ class QuizViewModel extends ChangeNotifier {
         session!.isAnswered) {
       return;
     }
+    voiceMessage = null;
     final generation = ++_speechGeneration;
     final question = session!.current;
     final text = StringBuffer(question.text);
@@ -81,20 +82,13 @@ class QuizViewModel extends ChangeNotifier {
       return;
     }
     final generation = ++_speechGeneration;
-    final index = session.index;
+
     listening = true;
     voiceMessage = 'Listening...';
     notifyListeners();
     final spoken = await speech!.listen();
     if (_disposed || generation != _speechGeneration) return;
     listening = false;
-    if (generation != _speechGeneration ||
-        this.session != session ||
-        session.index != index ||
-        session.isAnswered ||
-        paused) {
-      return;
-    }
     final answer = spoken == null
         ? null
         : VoiceParser.matchAnswer(
@@ -150,6 +144,7 @@ class QuizViewModel extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    if (session != null) _stopSpeech();
     final generation = ++_generation;
     _stopTimer();
     loading = true;

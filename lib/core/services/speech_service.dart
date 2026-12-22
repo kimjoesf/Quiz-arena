@@ -8,15 +8,16 @@ class SpeechService {
   late final SpeechToText _speech = SpeechToText();
   FlutterTts? _tts;
   Future<bool> speak(String text) async {
-    await stop();
     final generation = ++_generation;
+    await _cancelAudio();
+    if (generation != _generation) return false;
     try {
       final tts = _tts ??= FlutterTts();
-      await tts.stop();
+
       await tts.awaitSpeakCompletion(true);
       if (generation != _generation) return false;
-      await tts.speak(text);
-      return true;
+      final status = await tts.speak(text);
+      return generation == _generation && status == 1;
     } catch (_) {
       return false;
     }
@@ -25,8 +26,12 @@ class SpeechService {
   Completer<String?>? _pending;
   bool _recognitionStarted = false;
   int _generation = 0;
-  Future<void> stop() async {
+  Future<void> stop() {
     _generation++;
+    return _cancelAudio();
+  }
+
+  Future<void> _cancelAudio() async {
     final pending = _pending;
     if (pending != null && !pending.isCompleted) pending.complete(null);
     if (_recognitionStarted) {
@@ -47,9 +52,11 @@ class SpeechService {
     _pending = done;
     try {
       await _tts?.stop();
+      if (generation != _generation) return null;
       final available = await _speech.initialize(
         onError: (_) {
-          if (!done.isCompleted) done.complete(null);
+          final pending = _pending;
+          if (pending != null && !pending.isCompleted) pending.complete(null);
         },
       );
       _recognitionStarted = available;
@@ -71,12 +78,12 @@ class SpeechService {
       return null;
     } finally {
       if (_pending == done) {
-        _pending = null;
-        if (_recognitionStarted) {
+        if (_recognitionStarted && generation == _generation) {
           try {
             await _speech.cancel();
           } catch (_) {}
         }
+        _pending = null;
       }
     }
   }

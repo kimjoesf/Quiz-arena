@@ -32,6 +32,14 @@ class MatchRepository {
 
   Future<int> countPendingScores() => local.countPendingScores();
 
+  Future<List<MatchRecord>> getPendingMatches() => local.getPendingMatches();
+
+  Future<void> markScoreUploaded(String matchId) =>
+      local.markScoreUploaded(matchId);
+
+  Future<void> recordUploadAttempt(String matchId) =>
+      local.recordUploadAttempt(matchId);
+
   /// Saves a finished game together with the player's new progress
   /// (xp, level, streaks), which the caller has already calculated.
   /// Only signed-in players get an upload-queue row (guests upload nothing).

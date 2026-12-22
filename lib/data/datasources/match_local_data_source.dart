@@ -140,4 +140,33 @@ class MatchLocalDataSource {
     );
     return rows.first['n'] as int;
   }
+
+  /// Returns matches that are still waiting in the upload queue, oldest first.
+  Future<List<MatchRecord>> getPendingMatches() async {
+    final rows = await db.rawQuery('''
+      SELECT m.* FROM matches m
+      INNER JOIN pending_scores p ON p.match_id = m.id
+      WHERE p.status = 'pending'
+      ORDER BY p.created_at ASC
+    ''');
+    return rows.map(MatchRecord.fromMap).toList();
+  }
+
+  /// Marks a queued score as uploaded so it will not be sent again.
+  Future<void> markScoreUploaded(String matchId) async {
+    await db.update(
+      'pending_scores',
+      {'status': 'uploaded'},
+      where: 'match_id = ?',
+      whereArgs: [matchId],
+    );
+  }
+
+  /// Increments the retry counter when an upload fails while offline.
+  Future<void> recordUploadAttempt(String matchId) async {
+    await db.rawUpdate(
+      'UPDATE pending_scores SET attempts = attempts + 1 WHERE match_id = ?',
+      [matchId],
+    );
+  }
 }

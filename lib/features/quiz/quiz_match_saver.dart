@@ -29,6 +29,7 @@ class QuizMatchSaver {
   final PlayerProfile player;
   final String matchId = const Uuid().v4();
   bool saved = false;
+  bool _challengeSubmitted = false;
   static final Set<String> _dailySaving = {};
   Future<void>? _pending;
   Future<void> checkCanPlay(QuizConfig config) async {
@@ -75,7 +76,7 @@ class QuizMatchSaver {
   }
 
   Future<void> _saveOnce(QuizResult result) async {
-    if (result.config.mode == QuizMode.challenge) {
+    if (result.config.mode == QuizMode.challenge && !_challengeSubmitted) {
       // Another device may have finished while this quiz was open.
       await checkCanPlay(result.config);
       final best = result.players.first;
@@ -98,6 +99,8 @@ class QuizMatchSaver {
       if (!recorded) {
         throw StateError('A result already exists for this challenge.');
       }
+      // If the local write fails, Finish only retries that write.
+      _challengeSubmitted = true;
     }
     await _saveLocal(result);
   }

@@ -12,7 +12,7 @@ import 'package:quiz_arena/features/quiz/quiz_result.dart';
 import '../member5/test_db.dart';
 import 'gameplay_test.dart' show question, category;
 
-// Simulate a server that has already accepted the attempt on another device.
+// Count attempts and optionally simulate a competing submission.
 class TestChallenges extends ChallengeRepository {
   TestChallenges()
     : super(
@@ -20,6 +20,7 @@ class TestChallenges extends ChallengeRepository {
         loadQuestions: (_, _, count) async => List.filled(count, question),
       );
 
+  bool rejectDuplicate = false;
   int submissions = 0;
   @override
   Future<bool> recordAttempt(
@@ -29,7 +30,13 @@ class TestChallenges extends ChallengeRepository {
     required List<ChallengeQuestion> questions,
   }) async {
     submissions++;
-    return false;
+    if (rejectDuplicate) return false;
+    return super.recordAttempt(
+      id,
+      score: score,
+      timeMs: timeMs,
+      questions: questions,
+    );
   }
 }
 
@@ -78,7 +85,7 @@ void main() {
     addTearDown(db.close);
     final matches = MatchRepository(MatchLocalDataSource(db));
     await matches.savePlayer(testPlayer(xp: 120));
-    final challenges = TestChallenges();
+    final challenges = TestChallenges()..rejectDuplicate = true;
     final result = await challengeResult(challenges);
     final saver = QuizMatchSaver(
       matches,
@@ -94,6 +101,45 @@ void main() {
     expect(await matches.countPendingScores(), 0);
     expect(saver.xpEarned, isNull);
   });
+
+  test(
+    'retry after acceptance saves locally once without resubmitting',
+    () async {
+      final db = await openTestDb();
+      addTearDown(db.close);
+      final matches = MatchRepository(MatchLocalDataSource(db));
+      final challenges = TestChallenges();
+      final result = await challengeResult(challenges);
+      final saver = QuizMatchSaver(
+        matches,
+        signedIn,
+        challenges: challenges,
+        applyProgress: Progression.applyQuizResult,
+      );
+
+      // No local profile yet. The challenge succeeds but the local save fails.
+      await expectLater(saver.save(result), throwsStateError);
+      expect(challenges.submissions, 1);
+      expect(
+        (await challenges.findById(result.config.challengeId!))!.hasMyResult,
+        isTrue,
+      );
+      expect(await matches.getMatches('p1'), isEmpty);
+
+      final player = testPlayer(xp: 120);
+      await matches.savePlayer(player);
+      await saver.save(result);
+      await saver.save(result);
+
+      expect(challenges.submissions, 1);
+      expect(await matches.getMatches('p1'), hasLength(1));
+      expect(await matches.getAnswers(saver.matchId), hasLength(5));
+      expect(await matches.countPendingScores(), 1);
+      final expected = Progression.applyQuizResult(player, result);
+      expect((await matches.getPlayer('p1'))!.xp, expected.xp);
+      expect(saver.xpEarned, expected.xp - player.xp);
+    },
+  );
 
   test(
     'guest saves remain local and daily completion cannot be submitted again',

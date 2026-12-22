@@ -67,7 +67,6 @@ The app uses MVVM. Screens read `ChangeNotifier` view models through Provider, v
 - **Results**: actual answers, score/time, review, replay and transactional local saving.
 - **Modes**: pass-and-play handovers/ranking, local pack play, daily completion checks and exact challenge payload integration.
 - **Speech**: question/option read-aloud and voice answers through the existing audio settings.
-- See [gameplay notes](lib/features/quiz/README.md) for tests and remaining team dependencies.
 
 ### Question packs (Member 3)
 - **My packs**: create, edit, delete and share packs. One column of cards on phones, two on wide screens.

@@ -7,6 +7,7 @@ import 'package:quiz_arena/data/models/question_pack.dart';
 class FakePackCloud implements PackCloudSource {
   final Map<String, QuestionPack> packs = {};
   Object? error;
+  int uploads = 0; // successful publishPack calls
 
   /// While set, every call waits until it is completed.
   Completer<void>? gate;
@@ -20,6 +21,7 @@ class FakePackCloud implements PackCloudSource {
   Future<void> publishPack(QuestionPack pack) async {
     await _call();
     packs[pack.id] = pack;
+    uploads++;
   }
 
   // Like Firestore, the list comes without the questions.

@@ -121,14 +121,24 @@ void main() {
       expect(await statusOf('p1'), 'draft');
     });
 
-    test('stays a draft when the cloud never answers', () async {
+    test('waits to upload when the cloud never answers', () async {
       cloud.gate = Completer();
 
-      await expectLater(
-        repository.publishPack(pack('p1')),
-        failsWith('did not answer'),
+      await repository.publishPack(pack('p1'));
+
+      expect(await statusOf('p1'), 'waiting');
+    });
+
+    test('waits to upload when the cloud is unreachable', () async {
+      cloud.error = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'unavailable',
       );
-      expect(await statusOf('p1'), 'draft');
+
+      await repository.publishPack(pack('p1'));
+
+      expect(await statusOf('p1'), 'waiting');
+      expect(cloud.packs, isEmpty);
     });
 
     test('says so when the cloud is not set up', () async {
@@ -139,6 +149,73 @@ void main() {
         failsWith('not available'),
       );
       expect(await statusOf('p1'), 'draft');
+    });
+  });
+
+  group('retrying', () {
+    setUp(() async {
+      await local.savePack(pack('p1'));
+      cloud.error = const NetworkException();
+      await repository.publishPack(pack('p1'));
+      cloud.error = null;
+    });
+
+    test('uploads the waiting pack once and marks it published', () async {
+      await repository.retryWaitingUploads();
+      await repository.retryWaitingUploads();
+
+      expect(cloud.uploads, 1);
+      expect(cloud.packs.keys, ['p1']);
+      expect(cloud.packs['p1']!.creatorId, 'uid-1');
+      expect(await statusOf('p1'), 'published');
+      expect((await local.getPacks('guest')).single.id, 'p1');
+    });
+
+    test('two retries at the same time do not upload twice', () async {
+      await Future.wait([
+        repository.retryWaitingUploads(),
+        repository.retryWaitingUploads(),
+      ]);
+
+      expect(cloud.uploads, 1);
+    });
+
+    test('keeps waiting while still offline', () async {
+      cloud.error = const NetworkException();
+
+      await repository.retryWaitingUploads();
+
+      expect(await statusOf('p1'), 'waiting');
+    });
+
+    test('never uploads from another account', () async {
+      userId = 'uid-2';
+      await repository.retryWaitingUploads();
+      userId = null;
+      await repository.retryWaitingUploads();
+
+      expect(cloud.uploads, 0);
+      expect(await statusOf('p1'), 'waiting');
+    });
+
+    test('goes back to draft when the cloud refuses the pack', () async {
+      cloud.error = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      );
+
+      await repository.retryWaitingUploads();
+
+      expect(await statusOf('p1'), 'draft');
+    });
+
+    test('an edit while waiting is what gets uploaded', () async {
+      final saved = (await local.getPack('p1'))!;
+      await repository.savePack(saved.copyWith(title: 'Edited'));
+
+      await repository.retryWaitingUploads();
+
+      expect(cloud.packs['p1']!.title, 'Edited');
     });
   });
 
@@ -160,7 +237,39 @@ void main() {
       expect(await repository.getPacks('guest'), isEmpty);
     });
 
-    test('never replaces the player\'s own pack', () async {
+    test('replaces an older copy with a newer one', () async {
+      cloud.packs['r1'] = theirs('r1');
+      await repository.downloadPack('r1', playerId: 'guest');
+      cloud.packs['r1'] = theirs('r1')
+          .copyWith(title: 'Newer', updatedAt: DateTime.utc(2026, 12, 11));
+
+      await repository.downloadPack('r1', playerId: 'guest');
+
+      expect((await local.getPack('r1'))!.title, 'Newer');
+    });
+
+    test('keeps the copy on the phone when it is newer', () async {
+      cloud.packs['r1'] = theirs('r1');
+      await repository.downloadPack('r1', playerId: 'guest');
+      cloud.packs['r1'] = theirs('r1')
+          .copyWith(title: 'Older', updatedAt: DateTime.utc(2026, 12, 9));
+
+      await repository.downloadPack('r1', playerId: 'guest');
+
+      expect((await local.getPack('r1'))!.title, 'Pack r1');
+    });
+
+    test('a newer copy of an own pack stays in "My packs"', () async {
+      await local.savePack(pack('p1'));
+      cloud.packs['p1'] = theirs('p1')
+          .copyWith(updatedAt: DateTime.utc(2026, 12, 11));
+
+      await repository.downloadPack('p1', playerId: 'guest');
+
+      expect((await local.getPacks('guest')).single.status, 'published');
+    });
+
+    test('an equally old copy does not replace an own pack', () async {
       await local.savePack(pack('p1'));
       cloud.packs['p1'] = theirs('p1');
 

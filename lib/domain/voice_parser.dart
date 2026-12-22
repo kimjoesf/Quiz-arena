@@ -1,3 +1,10 @@
+/// What can be said on "My packs".
+enum PackAction { newPack, sharedPacks, open }
+
+/// For [PackAction.open], index is the pack's place in the list of titles,
+/// or null when no single pack has that name.
+typedef PackCommand = ({PackAction action, int? index});
+
 // Turns a spoken sentence into the screen it asks for.
 // Example: "open the leaderboard" -> '/leaderboards'.
 class VoiceParser {
@@ -38,6 +45,31 @@ class VoiceParser {
       }
     }
     return matches.length == 1 ? matches.first : null;
+  }
+
+  /// Understands "new pack", "shared packs" and "open" followed by a name.
+  static PackCommand? matchPackCommand(String spoken, List<String> titles) {
+    final text = _normalize(spoken);
+    if (text == 'new pack') return (action: PackAction.newPack, index: null);
+    if (text == 'shared packs' || text == 'shared pack') {
+      return (action: PackAction.sharedPacks, index: null);
+    }
+    if (!text.startsWith('open ')) return null;
+
+    final name = text.substring('open '.length);
+    List<int> named(String wanted) => [
+      for (var i = 0; i < titles.length; i++)
+        if (_normalize(titles[i]) == wanted) i,
+    ];
+    var matches = named(name);
+    // "open capitals pack" also means the pack called "Capitals".
+    if (matches.isEmpty && name.endsWith(' pack')) {
+      matches = named(name.substring(0, name.length - ' pack'.length));
+    }
+    return (
+      action: PackAction.open,
+      index: matches.length == 1 ? matches.first : null,
+    );
   }
 
   static const _commands = {

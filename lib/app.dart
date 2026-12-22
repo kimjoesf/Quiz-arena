@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -45,6 +46,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     super.initState();
     // Reload data only when the authenticated player actually changes.
     _auth.addListener(_reloadPlayer);
+    _packs.retryUploadsWhen(Connectivity().onConnectivityChanged);
   }
 
   void _reloadPlayer() {

@@ -15,8 +15,6 @@ flutter test
 
 Run it on an Android emulator or a phone. The encrypted database does not work on web or Windows. If Firebase cannot start, the app still opens, but only guest mode is available.
 
-To try only the packs screens: `flutter run -t lib/main_packs_preview.dart`.
-
 ## Project structure
 
 ```

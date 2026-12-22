@@ -3,82 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/errors/app_exception.dart';
-import 'package:quiz_arena/data/datasources/pack_local_data_source.dart';
-import 'package:quiz_arena/data/models/question.dart';
-import 'package:quiz_arena/data/models/question_pack.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/settings_repository.dart';
-import 'package:quiz_arena/main_packs_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fake_pack_cloud.dart';
-
-/// Local storage in memory, which the test can make slow or failing.
-class FakeLocal implements PackLocalDataSource {
-  final List<QuestionPack> saved = [];
-  bool fails = false;
-
-  /// While set, every call waits until it is completed.
-  Completer<void>? gate;
-
-  Future<void> _call() async {
-    await gate?.future;
-    if (fails) throw Exception('database error');
-  }
-
-  @override
-  Database get db => throw UnimplementedError();
-
-  @override
-  Future<List<QuestionPack>> getPacks(String creatorId) async {
-    await _call();
-    return [...saved.where((p) => p.creatorId == creatorId)];
-  }
-
-  @override
-  Future<List<QuestionPack>> getDownloadedPacks(String playerId) async {
-    await _call();
-    return [
-      ...saved.where((p) => p.creatorId != playerId && p.status == 'published'),
-    ];
-  }
-
-  @override
-  Future<QuestionPack?> getPack(String id) async =>
-      saved.where((p) => p.id == id).firstOrNull;
-
-  @override
-  Future<void> savePack(QuestionPack pack) async {
-    await _call();
-    saved.removeWhere((p) => p.id == pack.id);
-    saved.add(pack);
-  }
-
-  @override
-  Future<void> deletePack(String id) async {
-    await _call();
-    saved.removeWhere((p) => p.id == id);
-  }
-}
-
-final existing = QuestionPack(
-  id: 'p1',
-  title: 'Capitals',
-  description: 'Cities',
-  creatorId: 'user1',
-  status: 'draft',
-  updatedAt: DateTime.utc(2026, 12, 10),
-  questions: List.generate(
-    5,
-    (i) => Question(
-      id: 'q$i',
-      text: 'Question $i?',
-      options: const ['A', 'B', 'C', 'D'],
-      correctIndex: 0,
-    ),
-  ),
-);
+import 'pack_test_app.dart';
 
 Future<void> start(
   WidgetTester tester,
@@ -89,7 +19,7 @@ Future<void> start(
   SharedPreferences.setMockInitialValues({'current_player_id': 'user1'});
   final settings = SettingsRepository(await SharedPreferences.getInstance());
   await tester.pumpWidget(
-    PacksPreviewApp(
+    PacksTestApp(
       repository: PackRepository(
         local,
         cloud: cloud ?? FakePackCloud(),
@@ -254,8 +184,7 @@ void main() {
 
   testWidgets('says why a pack was not shared', (tester) async {
     local.saved.add(existing);
-    final cloud = FakePackCloud()
-      ..error = const NetworkException('No connection.');
+    final cloud = FakePackCloud()..error = const AppException('Not allowed.');
     await start(tester, local, cloud: cloud);
     await tester.pumpAndSettle();
 
@@ -263,10 +192,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('"Capitals" was not shared. No connection.'),
+      find.text('"Capitals" was not shared. Not allowed.'),
       findsOneWidget,
     );
     expect(find.text('Draft'), findsOneWidget);
+  });
+
+  testWidgets('shows "Waiting to upload" when there is no internet', (
+    tester,
+  ) async {
+    local.saved.add(existing);
+    final cloud = FakePackCloud()..error = const NetworkException();
+    await start(tester, local, cloud: cloud);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Waiting to upload'), findsOneWidget);
+    expect(
+      find.text('"Capitals" will be shared when you are online'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('asks the user to sign in before sharing', (tester) async {

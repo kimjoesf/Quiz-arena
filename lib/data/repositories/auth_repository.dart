@@ -26,8 +26,8 @@ class AuthRepository {
 
   bool get cloudAvailable => _auth != null && _cloud != null;
 
-  FirebaseAuthSource get source => _requireAuthSource();
-  CloudDataSource get cloudData => _requireCloudSource();
+  FirebaseAuthSource get authDataSource => _requireAuthSource();
+  CloudDataSource get cloudDataSource => _requireCloudSource();
 
   // Restores the previous session at app start (Firebase user or guest).
   Future<PlayerProfile?> restoreSession() async {
@@ -43,7 +43,7 @@ class AuthRepository {
 
   Future<PlayerProfile> signIn(String email, String password) async {
     // final source = _requireCloud();
-    final user = await source.signIn(email, password);
+    final user = await authDataSource.signIn(email, password);
     return await _readLocal(user.uid) ?? await _loadCloudProfile(user.uid);
   }
 
@@ -55,10 +55,10 @@ class AuthRepository {
     // final source = _requireCloud();
     final nicknameError = Validators.nickname(nickname);
     if (nicknameError != null) throw AuthException(nicknameError);
-    if (!await cloudGuard(() => cloudData.isNicknameFree(nickname))) {
+    if (!await cloudGuard(() => cloudDataSource.isNicknameFree(nickname))) {
       throw const AuthException('This nickname is already taken.');
     }
-    final user = await source.register(email, password);
+    final user = await authDataSource.register(email, password);
     final profile = PlayerProfile(
       id: user.uid,
       nickname: nickname.trim(),
@@ -66,9 +66,9 @@ class AuthRepository {
       createdAt: DateTime.now(),
     );
     try {
-      await cloudGuard(() => cloudData.createProfile(profile));
+      await cloudGuard(() => cloudDataSource.createProfile(profile));
     } on AppException {
-      await _rollbackNewAccount();
+      await _rollback();
       rethrow;
     }
     await _saveLocal(profile);
@@ -83,7 +83,7 @@ class AuthRepository {
 
   Future<void> sendPasswordReset(String email) {
     // final source = _requireCloud();
-    return source.sendPasswordReset(email);
+    return authDataSource.sendPasswordReset(email);
   }
 
   Future<void> signOut() async {
@@ -102,20 +102,20 @@ class AuthRepository {
   }
 
   CloudDataSource _requireCloudSource() {
-    final cloudData = _cloud;
-    if (_auth == null || cloudData == null) {
+    final cloudDataSource = _cloud;
+    if (_auth == null || cloudDataSource == null) {
       throw const AuthException(
         'Cloud sign-in is not configured. Continue as guest.',
       );
     }
-    return cloudData;
+    return cloudDataSource;
   }
 
-  Future<void> _rollbackNewAccount() async {
+  Future<void> _rollback() async {
     try {
-      await source.deleteCurrentUser();
+      await authDataSource.deleteCurrentUser();
     } on AppException {
-      await source.signOut();
+      await authDataSource.signOut();
     }
   }
 
@@ -162,10 +162,10 @@ class AuthRepository {
   }
 
   Future<PlayerProfile> _loadCloudProfile(String uid) async {
-    final remote = await cloudGuard(() => cloudData.getProfile(uid));
+    final remote = await cloudGuard(() => cloudDataSource.getProfile(uid));
 
     if (remote == null) {
-      await source.signOut();
+      await authDataSource.signOut();
       throw const AppException(
         'Your account profile is missing. Please sign in again or contact support.',
       );

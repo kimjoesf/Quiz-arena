@@ -22,7 +22,7 @@ import '../../features/splash/splash_screen.dart';
 import '../theme/app_theme.dart';
 import 'route_names.dart';
 
-const _authPages = ['/login', '/register', '/recover'];
+const _authPages = [RouteNames.login, RouteNames.register, RouteNames.recover];
 
 // The redirect decides where the user may go:
 //  * while the saved session is being restored -> splash ('/'),
@@ -30,37 +30,52 @@ const _authPages = ['/login', '/register', '/recover'];
 //  * signed in or guest -> not back to splash or login (go to home).
 // refreshListenable re-runs it whenever AuthViewModel changes.
 GoRouter createRouter(AuthViewModel auth) => GoRouter(
-  initialLocation: '/',
+  initialLocation: RouteNames.splash,
   refreshListenable: auth,
   redirect: (context, state) {
     final path = state.matchedLocation;
-    if (auth.status == AuthStatus.unknown) return path == '/' ? null : '/';
-    if (auth.status == AuthStatus.signedOut) {
-      return _authPages.contains(path) ? null : '/login';
+    if (auth.status == AuthStatus.unknown) {
+      return path == RouteNames.splash ? null : RouteNames.splash;
     }
-    return (path == '/' || _authPages.contains(path)) ? '/home' : null;
+    if (auth.status == AuthStatus.signedOut) {
+      return _authPages.contains(path) ? null : RouteNames.login;
+    }
+    return (path == RouteNames.splash || _authPages.contains(path))
+        ? RouteNames.home
+        : null;
   },
   routes: [
-    GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
-    GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-    GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
-    GoRoute(path: '/recover', builder: (_, _) => const RecoverScreen()),
+    GoRoute(path: RouteNames.splash, builder: (_, _) => const SplashScreen()),
+    GoRoute(path: RouteNames.login, builder: (_, _) => const LoginScreen()),
+    GoRoute(
+      path: RouteNames.register,
+      builder: (_, _) => const RegisterScreen(),
+    ),
+    GoRoute(path: RouteNames.recover, builder: (_, _) => const RecoverScreen()),
+
     ShellRoute(
       builder: (context, state, child) =>
           _MainShell(location: state.uri.path, child: child),
       routes: [
-        GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+        GoRoute(path: RouteNames.home, builder: (_, _) => const HomeScreen()),
         ...competitionRoutes(),
-        GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
-        GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+        GoRoute(
+          path: RouteNames.profile,
+          builder: (_, _) => const ProfileScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.settings,
+          builder: (_, _) => const SettingsScreen(),
+        ),
       ],
     ),
+
     GoRoute(
       path: RouteNames.setup,
       builder: (context, _) => _setup(context, QuizMode.solo),
     ),
     GoRoute(
-      path: '/setup/daily',
+      path: RouteNames.dailySetup,
       builder: (context, _) => _setup(context, QuizMode.daily),
     ),
     GoRoute(
@@ -69,42 +84,44 @@ GoRouter createRouter(AuthViewModel auth) => GoRouter(
     ),
     GoRoute(path: RouteNames.packs, builder: (_, _) => const PacksScreen()),
     GoRoute(
-      path: '/packs/shared',
+      path: RouteNames.sharedPacks,
       builder: (_, _) => const SharedPacksScreen(),
     ),
     GoRoute(
-      path: '/packs/edit',
+      path: RouteNames.editPack,
       builder: (_, state) {
         final pack = state.extra;
         return PackEditorScreen(pack: pack is QuestionPack ? pack : null);
       },
     ),
     GoRoute(
-      path: '/quiz',
-      redirect: (_, state) => state.extra is QuizConfig ? null : '/setup',
+      path: RouteNames.quiz,
+      redirect: (_, state) =>
+          state.extra is QuizConfig ? null : RouteNames.setup,
       builder: (context, state) {
         final config = state.extra! as QuizConfig;
         return QuizScreen(
           config: config,
           onResults: (result) =>
-              context.pushReplacement('/results', extra: result),
+              context.pushReplacement(RouteNames.results, extra: result),
         );
       },
     ),
     GoRoute(
-      path: '/results',
-      redirect: (_, state) => state.extra is QuizResult ? null : '/setup',
+      path: RouteNames.results,
+      redirect: (_, state) =>
+          state.extra is QuizResult ? null : RouteNames.setup,
       builder: (context, state) {
         final result = state.extra! as QuizResult;
         return ResultsScreen(
           result: result,
           onReplay: () =>
-              context.pushReplacement('/quiz', extra: result.config),
+              context.pushReplacement(RouteNames.quiz, extra: result.config),
           onSetup: () {
             if (context.canPop()) {
               context.pop();
             } else {
-              context.go('/home');
+              context.go(RouteNames.home);
             }
           },
         );
@@ -115,7 +132,7 @@ GoRouter createRouter(AuthViewModel auth) => GoRouter(
 
 Widget _setup(BuildContext context, QuizMode mode) => SetupScreen(
   mode: mode,
-  onStart: (config) => context.push('/quiz', extra: config),
+  onStart: (config) => context.push(RouteNames.quiz, extra: config),
 );
 
 class _MainShell extends StatelessWidget {
@@ -124,11 +141,11 @@ class _MainShell extends StatelessWidget {
   final Widget child;
 
   static const paths = [
-    '/home',
+    RouteNames.home,
     RouteNames.arena,
     RouteNames.leaderboards,
-    '/profile',
-    '/settings',
+    RouteNames.profile,
+    RouteNames.settings,
   ];
 
   @override
@@ -137,7 +154,9 @@ class _MainShell extends StatelessWidget {
       (path) => location == path || location.startsWith('$path/'),
     );
     final selected = index < 0 ? 0 : index;
+
     void select(int value) => context.go(paths[value]);
+
     const destinations = [
       NavigationDestination(
         icon: Icon(Icons.home_outlined),
@@ -165,6 +184,7 @@ class _MainShell extends StatelessWidget {
         label: 'Settings',
       ),
     ];
+
     return Scaffold(
       body: context.isWide
           ? Row(

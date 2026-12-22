@@ -1,6 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../../core/errors/app_exception.dart';
 import '../../core/utils/cloud_guard.dart';
 
 // wrapper over Firebase Authentication.
@@ -18,7 +17,7 @@ class FirebaseAuthSource {
         password: password,
       ),
     );
-    return _requireUser(credential);
+    return credential.user!;
   }
 
   Future<User> register(String email, String password) async {
@@ -28,7 +27,7 @@ class FirebaseAuthSource {
         password: password,
       ),
     );
-    return _requireUser(credential);
+    return credential.user!;
   }
 
   Future<void> sendPasswordReset(String email) =>
@@ -37,18 +36,18 @@ class FirebaseAuthSource {
   Future<void> deleteCurrentUser() {
     final user = _auth.currentUser;
     if (user == null) return Future.value();
-    return cloudGuard(user.delete);
+    return cloudGuard(() => user.delete());
   }
 
   Future<void> signOut() => _auth.signOut();
 
-  User _requireUser(UserCredential credential) {
-    final user = credential.user;
-    if (user == null) {
-      throw const AuthException('Authentication failed. Please try again.');
-    }
-    return user;
-  }
+  // User _requireUser(UserCredential credential) {
+  //   final user = credential.user;
+  //   if (user == null) {
+  //     throw const AuthException('Authentication failed. Please try again.');
+  //   }
+  //   return user;
+  // }
 
   // Future<T> cloudGuard<T>(Future<T> Function() action) async {
   //   try {

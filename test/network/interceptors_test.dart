@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/config/env.dart';
 import 'package:quiz_arena/core/errors/app_exception.dart';
-import 'package:quiz_arena/core/network/dio_client.dart';
+import 'package:quiz_arena/core/network/error_mapping_interceptor.dart';
+import 'package:quiz_arena/core/network/retry_interceptor.dart';
+import 'package:quiz_arena/core/network/token_interceptor.dart';
 import 'package:quiz_arena/data/datasources/otdb_api.dart';
 
 /// A fake server: answers each request with the next reply for its path,
@@ -45,13 +47,27 @@ const question = {
   'difficulty': 'easy',
 };
 
-OtdbApi apiWith(FakeServer server) => OtdbApi(
-  buildDioClient(
-    Env.dev,
-    adapter: server,
-    delay: (_) async {}, // no real waiting in tests
-  ),
-);
+OtdbApi apiWith(FakeServer server) {
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: Env.dev.baseUrl,
+      connectTimeout: Env.dev.connectTimeout,
+      receiveTimeout: Env.dev.receiveTimeout,
+      headers: Env.dev.defaultHeaders,
+    ),
+  );
+  dio.httpClientAdapter = server;
+  dio.interceptors.addAll([
+    TokenInterceptor(dio),
+    RetryInterceptor(
+      dio,
+      minRequestGap: Env.dev.minRequestGap,
+      delay: (_) async {}, // no real waiting in tests
+    ),
+    ErrorMappingInterceptor(),
+  ]);
+  return OtdbApi(dio);
+}
 
 void main() {
   test('categories are parsed from the API', () async {

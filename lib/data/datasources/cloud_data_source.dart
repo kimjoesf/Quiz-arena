@@ -8,7 +8,6 @@ import 'pack_cloud_source.dart';
 // Firestore with a fake implementation.
 abstract class CloudDataSource implements PackCloudSource {
   // Players
-
   Future<bool> isNicknameFree(String nickname);
   // Creates the profile and reserves the nickname in one transaction.
   Future<void> createProfile(PlayerProfile profile);

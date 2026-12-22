@@ -62,7 +62,6 @@ class FirestoreDataSource implements CloudDataSource {
   }
 
   // ---- scores ----
-
   @override
   Future<bool> uploadMatch(MatchUpload upload) {
     final uid = upload.playerId;
@@ -126,9 +125,11 @@ class FirestoreDataSource implements CloudDataSource {
           challenges.add(Challenge.fromJson(d.id, d.data()));
         }
 
-        final oldest = DateTime(2000);
+        final fallbackDate = DateTime(2000);
         challenges.sort(
-          (a, b) => (b.createdAt ?? oldest).compareTo(a.createdAt ?? oldest),
+          (a, b) => (b.createdAt ?? fallbackDate).compareTo(
+            a.createdAt ?? fallbackDate,
+          ),
         );
 
         return challenges;
@@ -218,9 +219,6 @@ class FirestoreDataSource implements CloudDataSource {
         .collection('questions')
         .orderBy('orderIndex')
         .get(); // retrive all the subcollection documents (the questions)
-    if (questions.docs.isEmpty) {
-      questions = await doc.reference.collection('questions').get();
-    }
     final questionList = <Question>[];
 
     for (final q in questions.docs) {
@@ -229,7 +227,7 @@ class FirestoreDataSource implements CloudDataSource {
 
     final pack = QuestionPack.fromJson(
       id,
-      doc.data()!,
+      doc.data()!, // the parent document containing the pack data
       questions: questionList,
     );
     return pack;

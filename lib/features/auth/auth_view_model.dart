@@ -32,10 +32,10 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> signIn(String email, String password) => _run(() async => _setPlayer(await _repository.signIn(email, password)));
+  Future<bool> signIn(String email, String password) =>
+      _run(() async => _setPlayer(await _repository.signIn(email, password)));
 
-  Future<bool> register(String nickname, String email, String password) => 
-  _run(
+  Future<bool> register(String nickname, String email, String password) => _run(
     () async => _setPlayer(
       await _repository.register(
         nickname: nickname,
@@ -56,7 +56,9 @@ class AuthViewModel extends ChangeNotifier {
     _setPlayer(null);
   }
 
-  // Replaces the cached player after a match changed XP or streak.
+  // Replaces the cached player after a match changed XP or streak, i know it is a bit strange
+  // to add it there but it is better than creating another view model to handle this task
+  // just treat the auth_view_model as a session view model not just for authentication.
   void updatePlayer(PlayerProfile updated) {
     player = updated;
     notifyListeners();

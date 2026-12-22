@@ -8,11 +8,7 @@ import 'token_interceptor.dart';
 
 // Creates the Dio client used by the app. The interceptors are added in the
 // order they should run.
-Dio buildDioClient(
-  Env env, {
-  HttpClientAdapter? adapter,
-  Future<void> Function(Duration)? delay,
-}) {
+Dio buildDioClient(Env env) {
   final dio = Dio(
     BaseOptions(
       baseUrl: env.baseUrl,
@@ -21,11 +17,10 @@ Dio buildDioClient(
       headers: env.defaultHeaders,
     ),
   );
-  if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.addAll([
     if (env.isDev) LoggingInterceptor(),
     TokenInterceptor(dio),
-    RetryInterceptor(dio, minRequestGap: env.minRequestGap, delay: delay),
+    RetryInterceptor(dio, minRequestGap: env.minRequestGap),
     ErrorMappingInterceptor(),
   ]);
   return dio;

@@ -19,8 +19,10 @@ class Validators {
   }
 
   static String? password(String? value) {
-    if (value == null || value.isEmpty) return 'Password is required';
-    return value.length < 6 ? 'Use at least 6 characters' : null;
+    if (required(value, 'Password') != null) {
+      return 'Password is required';
+    }
+    return value!.length < 6 ? 'Use at least 6 characters' : null;
   }
 
   static String? confirmPassword(String? value, String password) =>
@@ -28,11 +30,16 @@ class Validators {
 
   // Length rule only; uniqueness is checked against Firestore by the repository.
   static String? nickname(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Nickname is required';
+    if (required(value, 'Nickname') != null) {
+      return 'Nickname is required';
+    }
+
+    final v = value!.trim();
+
     if (v.length < nicknameMin || v.length > nicknameMax) {
       return 'Nickname must be $nicknameMin-$nicknameMax characters';
     }
+
     return null;
   }
 

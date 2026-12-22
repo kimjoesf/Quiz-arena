@@ -26,26 +26,33 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
   late final HomeViewModel _home = HomeViewModel(
     widget.deps.matches,
     widget.deps.settings,
-  )..load();
+  );
   late final ProfileViewModel _profile = ProfileViewModel(
     widget.deps.matches,
     widget.deps.settings,
-  )..load();
+  );
   late final PacksViewModel _packs = PacksViewModel(
     widget.deps.packs,
     widget.deps.settings,
-  )..load();
+  );
   late final AuthViewModel _auth = AuthViewModel(widget.deps.auth);
   late final GoRouter _router = createRouter(_auth);
+  bool _playerDataLoaded = false;
+  String? _lastPlayerId;
 
   @override
   void initState() {
     super.initState();
-    // After sign-in, guest mode or sign-out, reload the player's data.
+    // Reload data only when the authenticated player actually changes.
     _auth.addListener(_reloadPlayer);
   }
 
   void _reloadPlayer() {
+    final playerId = _auth.player?.id;
+    if (_playerDataLoaded && playerId == _lastPlayerId) return;
+
+    _playerDataLoaded = true;
+    _lastPlayerId = playerId;
     _home.load();
     _profile.load();
     _packs.load();
@@ -73,9 +80,9 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
       Provider.value(value: widget.deps.categories),
       Provider.value(value: widget.deps.questions),
       Provider.value(value: widget.deps.packs),
-      ChangeNotifierProvider.value(value: _auth),
       Provider.value(value: widget.deps.challenges),
       Provider.value(value: widget.deps.leaderboards),
+      ChangeNotifierProvider.value(value: _auth),
       ChangeNotifierProvider.value(value: _settings),
       ChangeNotifierProvider.value(value: _home),
       ChangeNotifierProvider.value(value: _profile),

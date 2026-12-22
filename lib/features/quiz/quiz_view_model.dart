@@ -19,6 +19,7 @@ class QuizViewModel extends ChangeNotifier {
     required this.questions,
     this.rules = const GameRules(),
     this.saver,
+    this.onFeedbackEnd,
     this.speech,
     this.readAloud = false,
   });
@@ -115,7 +116,16 @@ class QuizViewModel extends ChangeNotifier {
   bool paused = false;
   bool handover = false;
   QuizResult? result;
+  final VoidCallback? onFeedbackEnd;
   Timer? _timer;
+
+  void _showFeedback() {
+    _stopTimer();
+    _stopSpeech();
+    _timer = Timer(rules.feedbackDelay, onFeedbackEnd ?? next);
+    notifyListeners();
+  }
+
   final Stopwatch _clock = Stopwatch();
   Duration _budget = Duration.zero;
   bool _disposed = false;
@@ -190,6 +200,10 @@ class QuizViewModel extends ChangeNotifier {
     _budget = rules.questionTime;
     _clock.reset();
     if (paused || handover) return;
+    _runCountdown();
+  }
+
+  void _runCountdown() {
     if (readAloud && !loading) readQuestion();
     _clock.start();
     _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
@@ -216,9 +230,7 @@ class QuizViewModel extends ChangeNotifier {
       left,
       timeout: timeout || expired,
     )) {
-      _stopTimer();
-      _stopSpeech();
-      notifyListeners();
+      _showFeedback();
     }
   }
 
@@ -241,9 +253,7 @@ class QuizViewModel extends ChangeNotifier {
       return;
     }
     if (session!.skip(remaining)) {
-      _stopTimer();
-      _stopSpeech();
-      notifyListeners();
+      _showFeedback();
     }
   }
 
@@ -255,6 +265,7 @@ class QuizViewModel extends ChangeNotifier {
         result != null) {
       return;
     }
+    _stopTimer();
     session!.next();
     if (session!.state == GameState.finished) {
       _stopTimer();
@@ -300,18 +311,12 @@ class QuizViewModel extends ChangeNotifier {
   void resume() {
     if (!paused) return;
     paused = false;
-    if (session != null &&
-        !session!.isAnswered &&
-        result == null &&
-        !handover) {
-      _clock.start();
-      _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-        if (remaining == Duration.zero) {
-          answer(null, timeout: true);
-        } else {
-          notifyListeners();
-        }
-      });
+    if (session != null && result == null && !handover && !loading) {
+      if (session!.isAnswered) {
+        _showFeedback();
+        return;
+      }
+      _runCountdown();
     }
     notifyListeners();
   }

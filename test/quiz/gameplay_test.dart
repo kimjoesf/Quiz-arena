@@ -29,6 +29,31 @@ class TestApi extends OtdbApi {
 }
 
 void main() {
+  testWidgets('feedback waits while paused and manual next cancels the delay', (
+    tester,
+  ) async {
+    final vm = QuizViewModel(
+      config: const QuizConfig(
+        mode: QuizMode.solo,
+        category: category,
+        amount: 5,
+      ),
+      questions: QuizQuestionRepository(TestApi()),
+    );
+    await vm.load();
+    vm.skip();
+    vm.pause();
+    await tester.pump(const Duration(seconds: 2));
+    expect(vm.session!.index, 0);
+    vm.resume();
+    await tester.pump(vm.rules.feedbackDelay);
+    expect(vm.session!.index, 1);
+    vm.answer(0);
+    vm.next();
+    await tester.pump(vm.rules.feedbackDelay);
+    expect(vm.session!.index, 2);
+    vm.dispose();
+  });
   test('an answer after the deadline becomes a timeout even before the timer callback', () async {
     final vm = QuizViewModel(
       config: const QuizConfig(

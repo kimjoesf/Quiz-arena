@@ -48,6 +48,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     vm = QuizViewModel(
       config: widget.config,
       saver: saver,
+      onFeedbackEnd: next,
       speech: context.read<SpeechService>(),
       readAloud: context.read<SettingsRepository>().getSwitch(
         SettingKeys.readQuestionsAloud,

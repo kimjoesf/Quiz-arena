@@ -127,8 +127,12 @@ void main() {
       expect(find.textContaining('Correct!'), findsOneWidget);
       for (var i = 0; i < 5; i++) {
         final action = find.text(i == 4 ? 'Finish' : 'Next question');
-        await tester.ensureVisible(action);
-        await tester.tap(action);
+        if (i == 0 || i == 4) {
+          await tester.pump(const Duration(seconds: 2));
+        } else {
+          await tester.ensureVisible(action);
+          await tester.tap(action);
+        }
         await tester.pump();
         await tester.pump();
         if (i < 4) {

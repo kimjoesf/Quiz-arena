@@ -120,6 +120,19 @@ class MatchUpload {
   };
 }
 
+/// A row of the upload queue (pending_scores) with what to upload.
+class PendingScore {
+  final int id;
+  final int attempts;
+  final MatchUpload upload;
+
+  const PendingScore({
+    required this.id,
+    required this.attempts,
+    required this.upload,
+  });
+}
+
 /// Totals shown on the profile screen, calculated from the matches table.
 class ProfileStats {
   final int gamesPlayed;

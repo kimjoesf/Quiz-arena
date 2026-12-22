@@ -11,6 +11,7 @@ import 'quiz_view_model.dart';
 import 'quiz_match_saver.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/services/speech_service.dart';
+import '../../domain/progression.dart';
 
 import '../../data/repositories/settings_repository.dart';
 import '../auth/auth_view_model.dart';
@@ -44,6 +45,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
       context.read<MatchRepository>(),
       context.read<AuthViewModel>().player!,
       challenges: context.read<ChallengeRepository>(),
+      applyProgress: Progression.applyQuizResult,
     );
     vm = QuizViewModel(
       config: widget.config,

@@ -67,7 +67,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     'Best streak: ${best.bestStreak}  |  Skipped: ${best.skipped}',
                   )
                 else
-                  _Summary(player: best, xp: null),
+                  _Summary(player: best, xp: result.xpEarned),
                 SizedBox(height: s.lg),
                 Text(
                   result.isMultiplayer ? 'Review: ${best.name}' : 'Review',
@@ -103,7 +103,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       expandedAlignment: Alignment.centerLeft,
                       children: [
                         Text(
-                          'Your answer: ${a.chosenAnswer ?? 'No answer'}',
+                          'Your answer: ${a.reviewAnswer}',
                           style: context.text.bodyMedium,
                         ),
                         Text(
@@ -173,7 +173,7 @@ class _Summary extends StatelessWidget {
       ),
       QuizStatTile(
         icon: Icons.bolt_rounded,
-        value: xp == null ? '-' : '+$xp',
+        value: xp == null ? 'N/A' : '+$xp',
         label: 'XP earned',
       ),
     ];

@@ -43,6 +43,7 @@ void main() {
       );
       final saver = QuizMatchSaver(matches, player);
       await saver.save(result);
+      expect(saver.xpEarned, isNull);
       expect(await matches.countPendingScores(), 0);
       expect(await matches.isDailyDoneToday('guest'), true);
       final second = QuizMatchSaver(matches, player);
@@ -85,5 +86,13 @@ void main() {
     expect(await matches.getAnswers(saver.matchId), hasLength(1));
     expect(await matches.countPendingScores(), 1);
     expect((await matches.getPlayer('p1'))!.xp, 120);
+    final nextMatch = QuizMatchSaver(
+      matches,
+      player,
+      applyProgress: (current, result) => testPlayer(xp: current.xp + 25),
+    );
+    await nextMatch.save(result);
+    expect(nextMatch.xpEarned, 25);
+    expect((await matches.getPlayer('p1'))!.xp, 145);
   });
 }

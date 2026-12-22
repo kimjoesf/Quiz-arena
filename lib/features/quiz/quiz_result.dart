@@ -20,6 +20,12 @@ class AnswerRecord {
   String get correctAnswer => question.options[question.correctIndex];
   String? get chosenAnswer =>
       selectedIndex == null ? null : question.options[selectedIndex!];
+  String get reviewAnswer {
+    if (isSkipped) return 'Skipped';
+    if (isTimeout) return 'Timed out';
+    return chosenAnswer ?? 'No answer';
+  }
+
   bool get isCorrect => selectedIndex == question.correctIndex;
 }
 
@@ -51,8 +57,12 @@ class PlayerResult {
 }
 
 class QuizResult {
-  QuizResult({required this.config, required List<PlayerResult> players})
-    : players = List.unmodifiable(players);
+  QuizResult({
+    this.xpEarned,
+    required this.config,
+    required List<PlayerResult> players,
+  }) : players = List.unmodifiable(players);
+  final int? xpEarned;
   final QuizConfig config;
   final List<PlayerResult> players;
   int rankOf(PlayerResult player) =>

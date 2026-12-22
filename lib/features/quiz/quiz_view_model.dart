@@ -28,7 +28,16 @@ class QuizViewModel extends ChangeNotifier {
   final GameRules rules;
   final QuizMatchSaver? saver;
   Future<void> saveResult() async {
-    if (result != null) await saver?.save(result!);
+    final completed = result;
+    if (completed == null || saver == null) return;
+    await saver!.save(completed);
+    if (saver!.xpEarned != null) {
+      result = QuizResult(
+        config: config,
+        players: completed.players,
+        xpEarned: saver!.xpEarned,
+      );
+    }
   }
 
   final SpeechService? speech;

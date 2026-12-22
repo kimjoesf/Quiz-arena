@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 
+import '../../data/models/player.dart';
+
 import '../../core/errors/app_exception.dart';
 
 import '../../data/models/match_record.dart';
@@ -13,7 +15,15 @@ import 'quiz_result.dart';
 // Converts gameplay output to the existing transactional persistence contract.
 // One instance per run keeps the id stable if the user retries a failed save.
 class QuizMatchSaver {
-  QuizMatchSaver(this.matches, this.player, {this.challenges});
+  QuizMatchSaver(
+    this.matches,
+    this.player, {
+    this.challenges,
+    this.applyProgress,
+  });
+  // The progression owner supplies the updated player when rules are available.
+  final Player Function(Player, QuizResult)? applyProgress;
+  int? xpEarned;
   final MatchRepository matches;
   final ChallengeRepository? challenges;
   bool _localSaved = false;
@@ -153,12 +163,13 @@ class QuizMatchSaver {
           timeTakenMs: answer.timeTakenMs,
         ),
     ];
-    // XP and level rules belong to progression; preserve the latest local values.
+    final updated = applyProgress?.call(localPlayer, result) ?? localPlayer;
     await matches.saveMatch(
       record,
       answers,
-      localPlayer,
+      updated,
       isSignedIn: !player.isGuest,
     );
+    if (applyProgress != null) xpEarned = updated.xp - localPlayer.xp;
   }
 }

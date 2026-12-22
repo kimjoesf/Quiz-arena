@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +23,7 @@ import '../data/repositories/settings_repository.dart';
 import '../firebase_options.dart';
 import 'config/env.dart';
 import 'services/speech_service.dart';
+import 'services/sync_service.dart';
 import 'database/app_database.dart';
 import 'network/dio_client.dart';
 
@@ -36,6 +40,7 @@ class AppDependencies {
     required this.packs,
     required this.challenges,
     required this.leaderboards,
+    required this.sync,
   });
 
   final SettingsRepository settings;
@@ -48,6 +53,9 @@ class AppDependencies {
   final ChallengeRepository challenges;
   final LeaderboardRepository leaderboards;
 
+  /// Null without Firebase (guest-only app, nothing to upload).
+  final SyncService? sync;
+
   static Future<AppDependencies> create() async {
     final settings = SettingsRepository(await SharedPreferences.getInstance());
     final db = await AppDatabase.open();
@@ -57,6 +65,16 @@ class AppDependencies {
     // Both are null without Firebase.
     final authSource = firebaseReady ? FirebaseAuthSource() : null;
     final cloudData = firebaseReady ? FirestoreDataSource() : null;
+    final matches = MatchRepository(local);
+    final sync = cloudData == null
+        ? null
+        : SyncService(
+            matches: matches,
+            upload: cloudData.uploadMatch,
+            signedInUserId: () => authSource?.currentUser?.uid,
+            connectivity: Connectivity().onConnectivityChanged,
+          );
+    if (sync != null) unawaited(sync.start());
 
     final questions = QuizQuestionRepository(OtdbApi(dio));
     final categories = CategoryRepository(
@@ -66,7 +84,8 @@ class AppDependencies {
     return AppDependencies(
       speech: SpeechService(),
       settings: settings,
-      matches: MatchRepository(local),
+      matches: matches,
+      sync: sync,
       auth: AuthRepository(
         authSource: authSource,
         cloudData: cloudData,

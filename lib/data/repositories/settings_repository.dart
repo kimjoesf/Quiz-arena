@@ -22,6 +22,12 @@ class SettingsRepository {
   bool get isGuest => prefs.getBool('is_guest') ?? false;
   Future<void> setGuest(bool value) => prefs.setBool('is_guest', value);
 
+  /// Forgets who was signed in (on sign-out). Game history is kept.
+  Future<void> clearSession() async {
+    await prefs.remove('current_player_id');
+    await prefs.remove('is_guest');
+  }
+
   /// The on/off switches. Each one is false until the user turns it on.
   bool getSwitch(String key) => prefs.getBool(key) ?? false;
   Future<void> setSwitch(String key, bool value) => prefs.setBool(key, value);

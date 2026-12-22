@@ -29,4 +29,19 @@ void main() {
     await vm.setSwitch(SettingKeys.dailyReminder, true);
     expect(vm.isOn(SettingKeys.dailyReminder), true);
   });
+
+  test('signing out clears the saved session', () async {
+    SharedPreferences.setMockInitialValues({
+      'current_player_id': 'p1',
+      'is_guest': true,
+      'theme_mode': 'dark',
+    });
+    final repo = SettingsRepository(await SharedPreferences.getInstance());
+
+    await repo.clearSession();
+
+    expect(repo.currentPlayerId, isNull);
+    expect(repo.isGuest, false);
+    expect(repo.themeMode, ThemeMode.dark); // other settings are kept
+  });
 }

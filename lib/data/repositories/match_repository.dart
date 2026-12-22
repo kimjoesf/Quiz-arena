@@ -32,6 +32,15 @@ class MatchRepository {
 
   Future<int> countPendingScores() => local.countPendingScores();
 
+  // Upload queue, used by SyncService.
+  Future<List<PendingScore>> getPendingScores(String playerId) =>
+      local.getPendingScores(playerId);
+  Future<void> markUploading(int id) => local.markUploading(id);
+  Future<void> deletePendingScore(int id) => local.deletePendingScore(id);
+  Future<void> recordUploadFailure(int id, String error, int maxAttempts) =>
+      local.recordUploadFailure(id, error, maxAttempts);
+  Future<void> resetStuckUploads() => local.resetStuckUploads();
+
   /// Saves a finished game together with the player's new progress
   /// (xp, level, streaks), which the caller has already calculated.
   /// Only signed-in players get an upload-queue row (guests upload nothing).

@@ -242,6 +242,23 @@ void main() {
       expect(await upgraded.query('pack_questions'), hasLength(1));
     });
   });
+  test('upgrading version 3 keeps packs and adds the upload column', () async {
+    // Version 3 is today's schema without the new column.
+    var db = await openApp(path);
+    await db.execute('ALTER TABLE question_packs DROP COLUMN upload_user_id');
+    await db.insert('question_packs', pack);
+    await db.insert('pack_questions', question('q1'));
+    await db.setVersion(3);
+    await db.close();
+
+    db = await openApp(path);
+    addTearDown(() => db.close());
+
+    final row = (await db.query('question_packs')).single;
+    expect(row, {...pack, 'upload_user_id': null});
+    expect(await db.query('pack_questions'), hasLength(1));
+  });
+
   test('a version 2 database with only categories also gets packs', () async {
     // The other version 2: the categories cache instead of the pack tables.
     final old = await databaseFactoryFfi.openDatabase(

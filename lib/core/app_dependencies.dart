@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/datasources/category_local_data_source.dart';
+import '../data/datasources/cloud_pack_source.dart';
 import '../data/datasources/firebase_auth_source.dart';
 import '../data/datasources/firestore_data_source.dart';
 import '../data/datasources/match_local_data_source.dart';
@@ -61,14 +62,15 @@ class AppDependencies {
     final local = MatchLocalDataSource(db);
     final dio = buildDioClient(Env.fromDefine());
     final firebaseReady = await _startFirebase();
+    // Both are null without Firebase.
     final authSource = firebaseReady ? FirebaseAuthSource() : null;
-    final cloud = firebaseReady ? FirestoreDataSource() : null;
+    final cloudData = firebaseReady ? FirestoreDataSource() : null;
     final matches = MatchRepository(local);
-    final sync = cloud == null
+    final sync = cloudData == null
         ? null
         : SyncService(
             matches: matches,
-            upload: cloud.uploadMatch,
+            upload: cloudData.uploadMatch,
             signedInUserId: () => authSource?.currentUser?.uid,
             connectivity: Connectivity().onConnectivityChanged,
           );
@@ -86,13 +88,18 @@ class AppDependencies {
       sync: sync,
       auth: AuthRepository(
         authSource: authSource,
-        cloudData: cloud,
+        cloudData: cloudData,
         local: local,
         settings: settings,
       ),
       questions: questions,
       categories: categories,
-      packs: PackRepository(PackLocalDataSource(db)),
+      packs: PackRepository(
+        PackLocalDataSource(db),
+        cloud: cloudData == null ? null : CloudPackSource(cloudData),
+        // Asked on every call, so signing in or out is noticed.
+        signedInUserId: () => authSource?.currentUser?.uid,
+      ),
       // Member 4's competition screens still use their sample data.
       challenges: ChallengeRepository(
         loadQuestions: (name, difficulty, amount) async {
@@ -121,7 +128,8 @@ class AppDependencies {
         options: DefaultFirebaseOptions.currentPlatform,
       );
       return true;
-    } on Exception catch (e) {
+    } catch (e) {
+      // Also catches the UnsupportedError of platforms without Firebase options.
       debugPrint('Firebase is not available: $e');
       return false;
     }

@@ -44,6 +44,15 @@ class SpeechService {
     } catch (_) {}
   }
 
+  /// False when the user has denied the microphone. True when unknown.
+  Future<bool> get hasMicrophonePermission async {
+    try {
+      return await _speech.hasPermission;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// One recognition request at a time. Late results after stop are ignored.
   Future<String?> listen() async {
     if (_pending != null) return null;

@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -47,6 +48,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _auth.addListener(_reloadPlayer);
     // Refresh Home's "waiting to upload" count after each sync.
     widget.deps.sync?.addListener(_home.load);
+    _packs.retryUploadsWhen(Connectivity().onConnectivityChanged);
   }
 
   void _reloadPlayer() {

@@ -8,8 +8,10 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 class AppDatabase {
   /// Version 1 had Member 5's tables. Version 2 added either the categories
   /// cache or the question packs (two branches both used 2). Version 3 has
-  /// both. Version 4 added pending_scores.last_error.
-  static const version = 4;
+  /// both. Version 4 added either pending_scores.last_error or
+  /// question_packs.upload_user_id (two branches both used 4). Version 5 has
+  /// both.
+  static const version = 5;
 
   /// Opens the encrypted database file (creates it the first time).
   static Future<Database> open() async {
@@ -101,6 +103,7 @@ class AppDatabase {
 
     await _createCategories(db);
     await _createPackTables(db);
+    await _addUploadUser(db);
   }
 
   /// Brings an older database up to date without touching its data.
@@ -115,9 +118,26 @@ class AppDatabase {
       await _createCategories(db);
       await _createPackTables(db);
     }
-    if (oldVersion < 4) {
-      await db.execute('ALTER TABLE pending_scores ADD COLUMN last_error TEXT');
+    if (oldVersion < 5) {
+      await _addColumnIfMissing(db, 'pending_scores', 'last_error');
+      await _addUploadUser(db);
     }
+  }
+
+  /// Who asked to share a waiting pack, so a retry never uploads it from
+  /// another account. Existing rows just get an empty value.
+  static Future<void> _addUploadUser(Database db) =>
+      _addColumnIfMissing(db, 'question_packs', 'upload_user_id');
+
+  /// Adds a nullable TEXT column unless the table already has it.
+  static Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (columns.any((c) => c['name'] == column)) return;
+    await db.execute('ALTER TABLE $table ADD COLUMN $column TEXT');
   }
 
   /// Cache of the API's category list, so Game Setup works offline.

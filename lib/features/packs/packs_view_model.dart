@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/errors/app_exception.dart';
@@ -17,6 +20,8 @@ class PacksViewModel extends ChangeNotifier {
   String? errorMessage; // set when the packs could not be read
   List<QuestionPack> _packs = [];
   final Set<String> _sharing = {};
+  StreamSubscription<List<ConnectivityResult>>? _connectivity;
+  bool _disposed = false;
 
   /// True while this pack is being uploaded.
   bool isSharing(String id) => _sharing.contains(id);
@@ -25,16 +30,59 @@ class PacksViewModel extends ChangeNotifier {
 
   bool get isEmpty => _packs.isEmpty;
 
+  /// True when this pack will be uploaded once there is a connection.
+  bool isWaiting(String id) =>
+      _packs.any((pack) => pack.id == id && pack.status == 'waiting');
+
   /// Whose packs these are. Before sign-in this is the guest.
   String get currentPlayerId =>
       settings.currentPlayerId ?? PlayerProfile.guestId;
 
   /// Reads the packs, showing the spinner meanwhile. Also used by "Retry".
+  /// It runs at app start and after sign-in, so waiting packs are retried.
   Future<void> load() async {
     isLoading = true;
     errorMessage = null;
     notifyListeners();
     await _refresh();
+    // Not awaited: the list must not wait for the cloud.
+    unawaited(retryUploads());
+  }
+
+  /// Uploads waiting packs each time the phone gets a connection.
+  void retryUploadsWhen(Stream<List<ConnectivityResult>> changes) {
+    _connectivity?.cancel();
+    _connectivity = changes.listen((results) {
+      if (results.any((result) => result != ConnectivityResult.none)) {
+        unawaited(retryUploads());
+      }
+    }, onError: (Object error) => debugPrint('No connectivity info: $error'));
+  }
+
+  /// Sends the waiting packs, then shows their new status.
+  Future<void> retryUploads() async {
+    final waiting = _packs.any((pack) => pack.status == 'waiting');
+    try {
+      await repository.retryWaitingUploads();
+    } catch (error) {
+      debugPrint('Could not upload waiting packs: $error');
+      return;
+    }
+    // Nothing on screen was waiting, so there is nothing new to show.
+    if (waiting) await _refresh();
+  }
+
+  // A cloud call can finish after the view model is closed.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _connectivity?.cancel();
+    super.dispose();
   }
 
   /// Adds or updates a pack. Returns false if it could not be saved.
@@ -44,7 +92,8 @@ class PacksViewModel extends ChangeNotifier {
   /// Returns false if the pack could not be deleted.
   Future<bool> delete(String id) => _change(() => repository.deletePack(id));
 
-  /// Uploads a pack. Returns null once it is shared, otherwise why it is not.
+  /// Uploads a pack. Returns null once it is shared or waiting to upload
+  /// (see [isWaiting]), otherwise why it is not.
   Future<String?> publish(String id) async {
     _sharing.add(id);
     notifyListeners();

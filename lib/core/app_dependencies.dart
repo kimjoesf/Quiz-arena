@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/datasources/category_local_data_source.dart';
+import '../data/datasources/cloud_pack_source.dart';
 import '../data/datasources/firebase_auth_source.dart';
 import '../data/datasources/firestore_data_source.dart';
 import '../data/datasources/match_local_data_source.dart';
@@ -63,7 +64,9 @@ class AppDependencies {
     final local = MatchLocalDataSource(db);
     final dio = buildDioClient(Env.fromDefine());
     final firebaseReady = await _startFirebase();
-    final cloud = firebaseReady ? FirestoreDataSource() : null;
+    // Both are null without Firebase.
+    final authSource = firebaseReady ? FirebaseAuthSource() : null;
+    final cloudData = firebaseReady ? FirestoreDataSource() : null;
     final activePlayer = ValueNotifier<PlayerProfile?>(null);
 
     final questions = QuizQuestionRepository(OtdbApi(dio));
@@ -73,7 +76,7 @@ class AppDependencies {
     );
     final notifications = NotificationService();
     final challenges = ChallengeRepository(
-      cloud: cloud,
+      cloud: cloudData,
       currentPlayer: () => activePlayer.value,
       loadQuestions: (name, difficulty, amount) async {
         final list = await categories.getCategories();
@@ -110,16 +113,21 @@ class AppDependencies {
       settings: settings,
       matches: MatchRepository(local),
       auth: AuthRepository(
-        authSource: firebaseReady ? FirebaseAuthSource() : null,
-        cloudData: cloud,
+        authSource: authSource,
+        cloudData: cloudData,
         local: local,
         settings: settings,
       ),
       questions: questions,
       categories: categories,
-      packs: PackRepository(PackLocalDataSource(db), cloud: cloud),
+      packs: PackRepository(
+        PackLocalDataSource(db),
+        cloud: cloudData == null ? null : CloudPackSource(cloudData),
+        // Asked on every call, so signing in or out is noticed.
+        signedInUserId: () => authSource?.currentUser?.uid,
+      ),
       challenges: challenges,
-      leaderboards: LeaderboardRepository(cloud: cloud),
+      leaderboards: LeaderboardRepository(cloud: cloudData),
     );
   }
 
@@ -130,7 +138,8 @@ class AppDependencies {
         options: DefaultFirebaseOptions.currentPlatform,
       );
       return true;
-    } on Exception catch (e) {
+    } catch (e) {
+      // Also catches the UnsupportedError of platforms without Firebase options.
       debugPrint('Firebase is not available: $e');
       return false;
     }

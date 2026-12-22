@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -47,6 +48,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _auth.addListener(_reloadPlayer);
     _router = createRouter(_auth);
     widget.deps.notifications.init(onTap: (route) => _router.go(route));
+    _packs.retryUploadsWhen(Connectivity().onConnectivityChanged);
   }
 
   void _reloadPlayer() {

@@ -8,8 +8,8 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 class AppDatabase {
   /// Version 1 had Member 5's tables. Version 2 added either the categories
   /// cache or the question packs (two branches both used 2). Version 3 has
-  /// both.
-  static const version = 3;
+  /// both. Version 4 lets a pack wait to be uploaded.
+  static const version = 4;
 
   /// Opens the encrypted database file (creates it the first time).
   static Future<Database> open() async {
@@ -100,6 +100,7 @@ class AppDatabase {
 
     await _createCategories(db);
     await _createPackTables(db);
+    await _addUploadUser(db);
   }
 
   /// Brings an older database up to date without touching its data.
@@ -114,6 +115,15 @@ class AppDatabase {
       await _createCategories(db);
       await _createPackTables(db);
     }
+    if (oldVersion < 4) await _addUploadUser(db);
+  }
+
+  /// Who asked to share a waiting pack, so a retry never uploads it from
+  /// another account. Existing rows just get an empty value.
+  static Future<void> _addUploadUser(Database db) async {
+    await db.execute(
+      'ALTER TABLE question_packs ADD COLUMN upload_user_id TEXT',
+    );
   }
 
   /// Cache of the API's category list, so Game Setup works offline.

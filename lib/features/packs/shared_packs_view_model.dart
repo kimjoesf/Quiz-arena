@@ -19,8 +19,13 @@ class SharedPacksViewModel extends ChangeNotifier {
   final Set<String> _downloading = {};
   bool _disposed = false;
 
+  /// True for the player's own pack, which has no download button.
   bool isOwn(String id) => _ownIds.contains(id);
+
+  /// True when a copy is on the phone, so the button says "Update".
   bool isDownloaded(String id) => downloaded.any((pack) => pack.id == id);
+
+  /// True while this pack is being fetched.
   bool isDownloading(String id) => _downloading.contains(id);
 
   /// Shows the saved packs first, so they appear even without a connection.

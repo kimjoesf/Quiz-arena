@@ -26,6 +26,7 @@ class SharedPacksScreen extends StatelessWidget {
   }
 }
 
+/// The page: saved packs first, then the online list with its states.
 class _SharedView extends StatelessWidget {
   const _SharedView();
 

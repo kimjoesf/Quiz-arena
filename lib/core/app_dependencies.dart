@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +22,7 @@ import '../data/repositories/settings_repository.dart';
 import '../firebase_options.dart';
 import 'config/env.dart';
 import 'services/speech_service.dart';
+import 'services/sync_service.dart';
 import 'database/app_database.dart';
 import 'network/dio_client.dart';
 
@@ -35,6 +39,7 @@ class AppDependencies {
     required this.packs,
     required this.challenges,
     required this.leaderboards,
+    required this.sync,
   });
 
   final SettingsRepository settings;
@@ -47,12 +52,27 @@ class AppDependencies {
   final ChallengeRepository challenges;
   final LeaderboardRepository leaderboards;
 
+  /// Null without Firebase (guest-only app, nothing to upload).
+  final SyncService? sync;
+
   static Future<AppDependencies> create() async {
     final settings = SettingsRepository(await SharedPreferences.getInstance());
     final db = await AppDatabase.open();
     final local = MatchLocalDataSource(db);
     final dio = buildDioClient(Env.fromDefine());
     final firebaseReady = await _startFirebase();
+    final authSource = firebaseReady ? FirebaseAuthSource() : null;
+    final cloud = firebaseReady ? FirestoreDataSource() : null;
+    final matches = MatchRepository(local);
+    final sync = cloud == null
+        ? null
+        : SyncService(
+            matches: matches,
+            upload: cloud.uploadMatch,
+            signedInUserId: () => authSource?.currentUser?.uid,
+            connectivity: Connectivity().onConnectivityChanged,
+          );
+    if (sync != null) unawaited(sync.start());
 
     final questions = QuizQuestionRepository(OtdbApi(dio));
     final categories = CategoryRepository(
@@ -62,10 +82,11 @@ class AppDependencies {
     return AppDependencies(
       speech: SpeechService(),
       settings: settings,
-      matches: MatchRepository(local),
+      matches: matches,
+      sync: sync,
       auth: AuthRepository(
-        authSource: firebaseReady ? FirebaseAuthSource() : null,
-        cloudData: firebaseReady ? FirestoreDataSource() : null,
+        authSource: authSource,
+        cloudData: cloud,
         local: local,
         settings: settings,
       ),

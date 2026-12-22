@@ -45,6 +45,8 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     super.initState();
     // Reload data only when the authenticated player actually changes.
     _auth.addListener(_reloadPlayer);
+    // Refresh Home's "waiting to upload" count after each sync.
+    widget.deps.sync?.addListener(_home.load);
   }
 
   void _reloadPlayer() {
@@ -56,12 +58,14 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _home.load();
     _profile.load();
     _packs.load();
+    widget.deps.sync?.sync(); // a player just signed in: upload their scores
   }
 
   @override
   void dispose() {
     widget.deps.speech.stop();
     _auth.removeListener(_reloadPlayer);
+    widget.deps.sync?.removeListener(_home.load);
     _auth.dispose();
     _router.dispose();
     _settings.dispose();

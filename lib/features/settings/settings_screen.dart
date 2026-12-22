@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/routing/route_names.dart';
 
 import '../../data/repositories/settings_repository.dart';
 import '../auth/auth_view_model.dart';
@@ -52,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
           settingSwitch('Daily challenge reminder', SettingKeys.dailyReminder),
           settingSwitch('Challenge alerts', SettingKeys.challengeAlerts),
           settingSwitch('Streak reminder', SettingKeys.streakReminder),
-          if (auth != null && auth.player != null) ...[
+          if (auth != null && auth.status == AuthStatus.signedIn) ...[
             const Divider(),
             ListTile(
               leading: Icon(
@@ -63,12 +66,40 @@ class SettingsScreen extends StatelessWidget {
                 auth.isGuest ? 'Exit guest mode' : 'Sign out',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              subtitle: Text('Signed in as ${auth.player!.nickname}'),
-              onTap: () => auth.signOut(),
+              subtitle: auth.player == null
+                  ? null
+                  : Text('Signed in as ${auth.player!.nickname}'),
+              onTap: () => auth.isGuest
+                  ? auth.signOut()
+                  : _confirmSignOut(context, auth),
             ),
           ],
         ],
       ),
     );
+  }
+
+  Future<void> _confirmSignOut(BuildContext context, AuthViewModel auth) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text('Your game history stays on this phone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await auth.signOut();
+    if (context.mounted) context.go(RouteNames.login);
   }
 }

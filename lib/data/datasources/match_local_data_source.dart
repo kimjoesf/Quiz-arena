@@ -133,10 +133,10 @@ class MatchLocalDataSource {
     return (rows.first['n'] as int) > 0;
   }
 
-  /// Counts the scores still waiting to be uploaded.
+  /// Counts the scores still waiting to be uploaded (failed ones excluded).
   Future<int> countPendingScores() async {
     final rows = await db.rawQuery(
-      "SELECT COUNT(*) AS n FROM pending_scores WHERE status = 'pending'",
+      "SELECT COUNT(*) AS n FROM pending_scores WHERE status != 'failed'",
     );
     return rows.first['n'] as int;
   }
@@ -152,11 +152,10 @@ class MatchLocalDataSource {
     return rows.map(MatchRecord.fromMap).toList();
   }
 
-  /// Marks a queued score as uploaded so it will not be sent again.
+  /// Removes a queued score once uploaded so it will not be sent again.
   Future<void> markScoreUploaded(String matchId) async {
-    await db.update(
+    await db.delete(
       'pending_scores',
-      {'status': 'uploaded'},
       where: 'match_id = ?',
       whereArgs: [matchId],
     );
@@ -169,4 +168,61 @@ class MatchLocalDataSource {
       [matchId],
     );
   }
+
+  /// This player's queued uploads, oldest first.
+  Future<List<PendingScore>> getPendingScores(String playerId) async {
+    final rows = await db.rawQuery(
+      '''SELECT ps.id, ps.attempts, m.id AS match_id, m.player_id, m.score,
+                m.correct_count, m.question_count, m.played_at, p.nickname, p.level
+         FROM pending_scores ps
+         JOIN matches m ON m.id = ps.match_id
+         JOIN players p ON p.id = m.player_id
+         WHERE ps.status = 'pending' AND m.player_id = ?
+         ORDER BY ps.id''',
+      [playerId],
+    );
+    return [
+      for (final r in rows)
+        PendingScore(
+          id: r['id'] as int,
+          attempts: r['attempts'] as int,
+          upload: MatchUpload(
+            matchId: r['match_id'] as String,
+            playerId: r['player_id'] as String,
+            nickname: r['nickname'] as String,
+            level: r['level'] as int,
+            totalScore: r['score'] as int,
+            correctCount: (r['correct_count'] as int?) ?? 0,
+            questionCount: (r['question_count'] as int?) ?? 0,
+            createdAt: DateTime.parse(r['played_at'] as String),
+          ),
+        ),
+    ];
+  }
+
+  Future<void> markUploading(int id) => db.update(
+    'pending_scores',
+    {'status': 'processing'},
+    where: 'id = ?',
+    whereArgs: [id],
+  );
+
+  Future<void> deletePendingScore(int id) =>
+      db.delete('pending_scores', where: 'id = ?', whereArgs: [id]);
+
+  /// Counts one more failed attempt. After [maxAttempts] the row is 'failed'.
+  Future<void> recordUploadFailure(int id, String error, int maxAttempts) =>
+      db.rawUpdate(
+        '''UPDATE pending_scores
+           SET attempts = attempts + 1, last_error = ?,
+               status = CASE WHEN attempts + 1 >= ? THEN 'failed'
+                             ELSE 'pending' END
+           WHERE id = ?''',
+        [error, maxAttempts, id],
+      );
+
+  /// Rows left 'processing' when the app closed mid-upload go back to pending.
+  Future<void> resetStuckUploads() => db.update('pending_scores', {
+    'status': 'pending',
+  }, where: "status = 'processing'");
 }

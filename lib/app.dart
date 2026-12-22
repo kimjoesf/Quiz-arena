@@ -48,6 +48,8 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _auth.addListener(_reloadPlayer);
     _router = createRouter(_auth);
     widget.deps.notifications.init(onTap: (route) => _router.go(route));
+    // Refresh Home's "waiting to upload" count after each sync.
+    widget.deps.sync?.addListener(_home.load);
     _packs.retryUploadsWhen(Connectivity().onConnectivityChanged);
   }
 
@@ -65,6 +67,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
 
     if (player != null && !player.isGuest) {
       widget.deps.challengeAlerts.start();
+      widget.deps.sync?.sync();
       widget.deps.leaderboards
           .syncPendingScores(widget.deps.matches, player: player)
           .then((synced) {
@@ -80,6 +83,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     widget.deps.speech.stop();
     widget.deps.challengeAlerts.stop();
     _auth.removeListener(_reloadPlayer);
+    widget.deps.sync?.removeListener(_home.load);
     _auth.dispose();
     _router.dispose();
     _settings.dispose();

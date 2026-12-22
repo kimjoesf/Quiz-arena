@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,6 +29,7 @@ import 'errors/app_exception.dart';
 import 'network/dio_client.dart';
 import 'services/notification_service.dart';
 import 'services/speech_service.dart';
+import 'services/sync_service.dart';
 
 // Creates every repository once at app start and connects it to its
 // data sources: SQLite (encrypted), Open Trivia DB (Dio) and Firebase.
@@ -43,6 +47,7 @@ class AppDependencies {
     required this.packs,
     required this.challenges,
     required this.leaderboards,
+    required this.sync,
   });
 
   final SettingsRepository settings;
@@ -58,6 +63,9 @@ class AppDependencies {
   final ChallengeRepository challenges;
   final LeaderboardRepository leaderboards;
 
+  /// Null without Firebase (guest-only app, nothing to upload).
+  final SyncService? sync;
+
   static Future<AppDependencies> create() async {
     final settings = SettingsRepository(await SharedPreferences.getInstance());
     final db = await AppDatabase.open();
@@ -68,6 +76,16 @@ class AppDependencies {
     final authSource = firebaseReady ? FirebaseAuthSource() : null;
     final cloudData = firebaseReady ? FirestoreDataSource() : null;
     final activePlayer = ValueNotifier<PlayerProfile?>(null);
+    final matches = MatchRepository(local);
+    final sync = cloudData == null
+        ? null
+        : SyncService(
+            matches: matches,
+            upload: cloudData.uploadMatch,
+            signedInUserId: () => authSource?.currentUser?.uid,
+            connectivity: Connectivity().onConnectivityChanged,
+          );
+    if (sync != null) unawaited(sync.start());
 
     final questions = QuizQuestionRepository(OtdbApi(dio));
     final categories = CategoryRepository(
@@ -111,7 +129,8 @@ class AppDependencies {
       challengeAlerts: challengeAlerts,
       activePlayer: activePlayer,
       settings: settings,
-      matches: MatchRepository(local),
+      matches: matches,
+      sync: sync,
       auth: AuthRepository(
         authSource: authSource,
         cloudData: cloudData,

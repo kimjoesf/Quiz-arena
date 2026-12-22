@@ -26,6 +26,8 @@ class ChallengeAlertWatcher {
   final Set<String> _knownIds = {};
   final Set<String> _knownOpponentDone = {};
 
+  /// Starts watching the current player's challenge stream. The first snapshot
+  /// seeds known ids so opening the app never re-notifies older challenges.
   void start() {
     stop();
     if (!_challenges.isCloudBacked) return;

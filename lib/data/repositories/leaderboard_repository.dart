@@ -23,6 +23,8 @@ class LeaderboardRepository {
 
   bool get isCloudBacked => _cloud != null;
 
+  /// Reads either the all-time (`global`) or current ISO-week (`YYYY-Www`)
+  /// leaderboard from Firestore, falling back to mock entries without cloud.
   Future<List<LeaderboardEntry>> fetch(LeaderboardPeriod period) async {
     final cloud = _cloud;
     if (cloud == null) {

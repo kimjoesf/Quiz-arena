@@ -26,6 +26,10 @@ abstract class CloudDataSource implements PackCloudSource {
   Future<void> createChallenge(Challenge challenge);
   Stream<List<Challenge>> watchChallenges(String uid);
   Future<Challenge?> getChallenge(String id);
+  Future<void> updateChallengeStatus(
+    String challengeId,
+    ChallengeStatus status,
+  );
   Future<Map<String, ChallengeResult>> getChallengeResults(String challengeId);
 
   // Stores the result only if this player has no result yet.

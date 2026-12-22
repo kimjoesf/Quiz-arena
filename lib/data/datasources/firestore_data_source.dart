@@ -78,12 +78,48 @@ class FirestoreDataSource implements CloudDataSource {
 
       final globalDoc = await tx.get(globalRef);
       final weeklyDoc = await tx.get(weeklyRef);
-      final globalScore = (globalDoc.data()?['score'] as num?)?.toInt() ?? 0;
-      final weeklyBest = (weeklyDoc.data()?['score'] as num?)?.toInt() ?? 0;
+      final globalData = globalDoc.data() ?? const <String, dynamic>{};
+      final weeklyData = weeklyDoc.data() ?? const <String, dynamic>{};
+
+      final globalScore = (globalData['score'] as num?)?.toInt() ?? 0;
+      final globalGames = (globalData['gamesPlayed'] as num?)?.toInt() ?? 0;
+      final globalCorrect = (globalData['totalCorrect'] as num?)?.toInt() ?? 0;
+      final globalQuestions =
+          (globalData['totalQuestions'] as num?)?.toInt() ?? 0;
+      final nextGlobalCorrect = globalCorrect + upload.correctCount;
+      final nextGlobalQuestions = globalQuestions + upload.questionCount;
+      final globalAccuracy = nextGlobalQuestions == 0
+          ? 0
+          : (nextGlobalCorrect * 100 ~/ nextGlobalQuestions);
+
+      final weeklyBest = (weeklyData['score'] as num?)?.toInt() ?? 0;
+      final weeklyGames = (weeklyData['gamesPlayed'] as num?)?.toInt() ?? 0;
+      final weeklyCorrect = (weeklyData['totalCorrect'] as num?)?.toInt() ?? 0;
+      final weeklyQuestions =
+          (weeklyData['totalQuestions'] as num?)?.toInt() ?? 0;
+      final nextWeeklyCorrect = weeklyCorrect + upload.correctCount;
+      final nextWeeklyQuestions = weeklyQuestions + upload.questionCount;
+      final weeklyAccuracy = nextWeeklyQuestions == 0
+          ? 0
+          : (nextWeeklyCorrect * 100 ~/ nextWeeklyQuestions);
 
       tx.set(matchRef, upload.toJson());
-      tx.set(globalRef, {...entry, 'score': globalScore + total});
-      tx.set(weeklyRef, {...entry, 'score': max(weeklyBest, total)});
+      tx.set(globalRef, {
+        ...entry,
+        'score': globalScore + total,
+        'gamesPlayed': globalGames + 1,
+        'totalCorrect': nextGlobalCorrect,
+        'totalQuestions': nextGlobalQuestions,
+        'accuracy': globalAccuracy,
+      });
+      tx.set(weeklyRef, {
+        ...entry,
+        'score': max(weeklyBest, total),
+        'gamesPlayed': weeklyGames + 1,
+        'totalCorrect': nextWeeklyCorrect,
+        'totalQuestions': nextWeeklyQuestions,
+        'accuracy': weeklyAccuracy,
+      });
       return true;
     });
   }
@@ -141,16 +177,27 @@ class FirestoreDataSource implements CloudDataSource {
     return doc.exists ? Challenge.fromJson(id, doc.data()!) : null;
   }
 
+  @override
+  Future<void> updateChallengeStatus(
+    String challengeId,
+    ChallengeStatus status,
+  ) => _db.doc('challenges/$challengeId').update({'status': status.name});
+
   // The result document id is the player id: one result per participant.
   @override
   Future<bool> submitChallengeResult(
     String challengeId,
     ChallengeResult result,
   ) => _db.runTransaction((tx) async {
-    final ref = _db.doc('challenges/$challengeId/results/${result.playerId}');
+    final challengeRef = _db.doc('challenges/$challengeId');
+    final challengeSnap = await tx.get(challengeRef);
+    if (!challengeSnap.exists) {
+      throw const AppException('This challenge no longer exists.');
+    }
+    final ref = challengeRef.collection('results').doc(result.playerId);
     if ((await tx.get(ref)).exists) return false;
     tx.set(ref, result.toJson());
-    tx.update(_db.doc('challenges/$challengeId'), {
+    tx.update(challengeRef, {
       'completedBy': FieldValue.arrayUnion([result.playerId]),
     });
     return true;

@@ -100,6 +100,8 @@ class MatchUpload {
   final String nickname;
   final int level;
   final int totalScore;
+  final int correctCount;
+  final int questionCount;
   final DateTime createdAt;
 
   const MatchUpload({
@@ -108,6 +110,8 @@ class MatchUpload {
     required this.nickname,
     required this.level,
     required this.totalScore,
+    this.correctCount = 0,
+    this.questionCount = 0,
     required this.createdAt,
   });
 
@@ -116,6 +120,8 @@ class MatchUpload {
     'nickname': nickname,
     'level': level,
     'score': totalScore,
+    'correctCount': correctCount,
+    'questionCount': questionCount,
     'createdAt': createdAt.toIso8601String(),
   };
 }

@@ -97,12 +97,12 @@ The app uses MVVM. Screens read `ChangeNotifier` view models through Provider, v
 
 ## Tests
 
-The existing team suites and gameplay suite contain 149 tests. The database tests use an in-memory or temporary database through `sqflite_common_ffi`, and Firestore competition tests use `fake_cloud_firestore`. Run `./scripts/run_tests.sh` (see [scripts/README.md](scripts/README.md)) to execute everything and save logs.
+The existing team suites and gameplay suite contain 221 tests. The database tests use an in-memory or temporary database through `sqflite_common_ffi`, and Firestore competition tests use `fake_cloud_firestore`. Run `./scripts/run_tests.sh` (see [scripts/README.md](scripts/README.md)) to execute everything and save logs.
 
 | Folder | Tests | What they cover |
 |---|---|---|
-| [test/quiz/](test/quiz/) | 14 | Scoring, sessions, lifelines, timer, setup, actual saving, challenge payloads, voice and responsive completion |
-| [test/member4/](test/member4/) | 65 | Competition rules, progression (XP/level/streak), Firestore conflict rules, cloud repos & offline sync, challenge alerts, view models, and widgets on phone, tablet and dark theme |
+| [test/quiz/](test/quiz/) | 14+ | Scoring, sessions, lifelines, timer, setup, actual saving, offline question cache, challenge payloads, voice and responsive completion |
+| [test/member4/](test/member4/) | 77 | Competition rules, progression (XP/level/streak), Firestore conflict rules, cloud repos & offline sync, challenge alerts, view models, and widgets on phone, tablet and dark theme |
 | [test/member5/](test/member5/) | 13 | Saving matches, transactions, stats, cascade deletes, settings, Home and Profile view models |
 | [test/network/](test/network/) | 6 | Dio interceptors and the env config |
 | [test/packs/](test/packs/) | 48 | Pack database and upgrades, repository, sharing with a fake cloud, view models, screens, question parsing |

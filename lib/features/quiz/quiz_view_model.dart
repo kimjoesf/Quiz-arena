@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../../core/errors/app_exception.dart';
 import '../../data/repositories/quiz_question_repository.dart';
 import '../../domain/game_rules.dart';
+import '../../core/services/speech_service.dart';
+import '../../domain/voice_parser.dart';
 import '../../domain/game_session.dart';
 import 'quiz_config.dart';
 import 'quiz_result.dart';
@@ -17,6 +19,8 @@ class QuizViewModel extends ChangeNotifier {
     required this.questions,
     this.rules = const GameRules(),
     this.saver,
+    this.speech,
+    this.readAloud = false,
   });
   final QuizConfig config;
   final QuizQuestionRepository questions;
@@ -24,6 +28,85 @@ class QuizViewModel extends ChangeNotifier {
   final QuizMatchSaver? saver;
   Future<void> saveResult() async {
     if (result != null) await saver?.save(result!);
+  }
+
+  final SpeechService? speech;
+  final bool readAloud;
+  String? voiceMessage;
+  bool listening = false;
+  int _speechGeneration = 0;
+
+  void _stopSpeech() {
+    _speechGeneration++;
+    listening = false;
+    voiceMessage = null;
+    speech?.stop();
+  }
+
+  Future<void> readQuestion() async {
+    if (speech == null ||
+        listening ||
+        session == null ||
+        loading ||
+        paused ||
+        handover ||
+        session!.isAnswered) {
+      return;
+    }
+    final generation = ++_speechGeneration;
+    final question = session!.current;
+    final text = StringBuffer(question.text);
+    for (var i = 0; i < question.options.length; i++) {
+      if (!session!.hiddenOptions.contains(i)) {
+        text.write('. ${String.fromCharCode(65 + i)}. ${question.options[i]}');
+      }
+    }
+    final available = await speech!.speak(text.toString());
+    if (!_disposed && generation == _speechGeneration && !available) {
+      voiceMessage = 'Read aloud is not available on this device.';
+      notifyListeners();
+    }
+  }
+
+  Future<void> answerByVoice() async {
+    final session = this.session;
+    if (speech == null ||
+        listening ||
+        session == null ||
+        session.isAnswered ||
+        paused ||
+        handover ||
+        loading) {
+      return;
+    }
+    final generation = ++_speechGeneration;
+    final index = session.index;
+    listening = true;
+    voiceMessage = 'Listening...';
+    notifyListeners();
+    final spoken = await speech!.listen();
+    if (_disposed || generation != _speechGeneration) return;
+    listening = false;
+    if (generation != _speechGeneration ||
+        this.session != session ||
+        session.index != index ||
+        session.isAnswered ||
+        paused) {
+      return;
+    }
+    final answer = spoken == null
+        ? null
+        : VoiceParser.matchAnswer(
+            spoken,
+            session.current.options,
+            hidden: session.hiddenOptions,
+          );
+    if (answer == null) {
+      voiceMessage = 'No clear answer heard. Try again or tap an option.';
+      notifyListeners();
+    } else {
+      this.answer(answer);
+    }
   }
 
   GameSession? session;
@@ -96,6 +179,7 @@ class QuizViewModel extends ChangeNotifier {
     } finally {
       if (!_disposed && generation == _generation) {
         loading = false;
+        if (readAloud && error == null) readQuestion();
         notifyListeners();
       }
     }
@@ -106,6 +190,7 @@ class QuizViewModel extends ChangeNotifier {
     _budget = rules.questionTime;
     _clock.reset();
     if (paused || handover) return;
+    if (readAloud && !loading) readQuestion();
     _clock.start();
     _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (remaining == Duration.zero) {
@@ -132,6 +217,7 @@ class QuizViewModel extends ChangeNotifier {
       timeout: timeout || expired,
     )) {
       _stopTimer();
+      _stopSpeech();
       notifyListeners();
     }
   }
@@ -142,7 +228,10 @@ class QuizViewModel extends ChangeNotifier {
       answer(null, timeout: true);
       return;
     }
-    if (session!.useFiftyFifty()) notifyListeners();
+    if (session!.useFiftyFifty()) {
+      _stopSpeech();
+      notifyListeners();
+    }
   }
 
   void skip() {
@@ -153,6 +242,7 @@ class QuizViewModel extends ChangeNotifier {
     }
     if (session!.skip(remaining)) {
       _stopTimer();
+      _stopSpeech();
       notifyListeners();
     }
   }
@@ -202,6 +292,7 @@ class QuizViewModel extends ChangeNotifier {
     _budget = remaining;
     _clock.reset();
     _stopTimer();
+    _stopSpeech();
     paused = true;
     notifyListeners();
   }
@@ -233,6 +324,7 @@ class QuizViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _stopSpeech();
     _generation++;
     _stopTimer();
     super.dispose();

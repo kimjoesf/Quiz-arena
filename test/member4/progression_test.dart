@@ -193,5 +193,33 @@ void main() {
         50 + Progression.perfectRoundBonus + Progression.dailyChallengeBonus,
       );
     });
+
+    test('negative score clamps to minimum XP and daily bonus still applies', () {
+      expect(
+        Progression.xpForMatch(
+          score: -50,
+          correctCount: 0,
+          questionCount: 5,
+          isDaily: true,
+        ),
+        Progression.minMatchXp + Progression.dailyChallengeBonus,
+      );
+    });
+
+    test('three consecutive days grow current and longest streak to 3', () {
+      var p = _player();
+      for (var day = 18; day <= 20; day++) {
+        p = Progression.applyMatch(
+          p,
+          score: 200,
+          correctCount: 2,
+          questionCount: 5,
+          playedAt: DateTime.utc(2026, 12, day, 15, 0),
+        );
+      }
+      expect(p.currentStreak, 3);
+      expect(p.longestStreak, 3);
+      expect(p.xp, 60);
+    });
   });
 }

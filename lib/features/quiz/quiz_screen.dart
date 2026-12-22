@@ -113,15 +113,13 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   }
 
   Future<void> next() async {
-    if (completing) return;
-    setState(() => completing = true);
+    if (completing || vm.paused || _leaving) return;
     vm.next();
-    if (vm.result == null) {
-      setState(() => completing = false);
-
-      return;
-    }
-    setState(() => completing = true);
+    if (vm.result == null) return;
+    setState(() {
+      completing = true;
+      completionError = null;
+    });
     try {
       await vm.saveResult();
       if (!mounted) return;
@@ -166,13 +164,15 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
             actions: [
               IconButton(
                 tooltip: vm.paused ? 'Resume' : 'Pause',
-                onPressed: () {
-                  if (vm.paused) {
-                    vm.resume();
-                  } else {
-                    vm.pause();
-                  }
-                },
+                onPressed: completing
+                    ? null
+                    : () {
+                        if (vm.paused) {
+                          vm.resume();
+                        } else {
+                          vm.pause();
+                        }
+                      },
                 icon: Icon(vm.paused ? Icons.play_arrow : Icons.pause),
               ),
             ],
@@ -215,6 +215,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                   ),
                 )
               : SingleChildScrollView(
+                  key: ValueKey((vm.playerName, session.index)),
                   child: QuizContent(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -343,7 +344,9 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                           SizedBox(height: s.md),
                           IconButton(
                             tooltip: 'Read question aloud',
-                            onPressed: vm.listening ? null : vm.readQuestion,
+                            onPressed: vm.listening || session.isAnswered
+                                ? null
+                                : vm.readQuestion,
                             icon: const Icon(Icons.volume_up),
                           ),
                           if (context.read<SettingsRepository>().getSwitch(
@@ -370,7 +373,10 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                             FilledButton(
                               onPressed: completing ? null : next,
                               child: Text(
-                                session.index == session.questions.length - 1
+                                completing
+                                    ? 'Saving...'
+                                    : session.index ==
+                                          session.questions.length - 1
                                     ? 'Finish'
                                     : 'Next question',
                               ),

@@ -115,6 +115,14 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('Red planet?'), findsOneWidget);
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('Quiz paused'), findsOneWidget);
+      await tester.tap(find.byTooltip('Resume'));
+      await tester.pump();
       await tester.ensureVisible(find.text('50/50'));
       await tester.tap(find.text('50/50'));
       await tester.pump();
@@ -127,6 +135,18 @@ void main() {
       expect(find.textContaining('Correct!'), findsOneWidget);
       for (var i = 0; i < 5; i++) {
         final action = find.text(i == 4 ? 'Finish' : 'Next question');
+        if (i == 0) {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.paused,
+          );
+          await tester.pump(const Duration(seconds: 3));
+          expect(find.text('Quiz paused'), findsOneWidget);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await tester.pump();
+          expect(find.textContaining('Correct!'), findsOneWidget);
+        }
         if (i == 0 || i == 4) {
           await tester.pump(const Duration(seconds: 2));
         } else {

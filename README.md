@@ -79,10 +79,11 @@ The app uses MVVM. Screens read `ChangeNotifier` view models through Provider, v
 
 ### Competition (Member 4)
 - **Rules** ([competition_rules.dart](lib/core/rules/competition_rules.dart)): the winner is decided by points, then by faster total time, otherwise it's a draw. Only the first completed attempt counts. Rankings go by points, then accuracy, then nickname.
-- **Leaderboards**: a Global/Weekly switch, a top-3 podium, the ranked list, and a "Your rank" bar pinned at the bottom.
-- **Arena challenges**: Received/Sent tabs, accept and decline, and a "Challenge a friend" sheet with validation. Phones open a challenge on its own screen; wide screens show the list and the detail side by side.
-- **Challenge detail**: the head-to-head result and a breakdown question by question.
-- Weekly leaderboard ids are ISO weeks, for example `2026-W51`.
+- **Progression** ([progression.dart](lib/domain/progression.dart)): XP calculation (score + perfect-round & daily bonuses), 500 XP per level, daily streak increment/reset rules, and ISO weekly leaderboard ids (e.g. `2026-W51`). Wired into `QuizMatchSaver` via `QuizScreen`.
+- **Leaderboards**: a Global/Weekly switch backed by Firestore (`LeaderboardRepository`), top-3 podium, ranked list, pinned "Your rank" bar, pull-to-refresh, voice commands, read-aloud rank summary, and idempotent offline `pending_scores` sync (`syncPendingScores`).
+- **Arena challenges**: live Firestore stream (`ChallengeRepository`), Received/Sent tabs, accept and decline, guest sign-in guard, and a "Challenge a friend" sheet with nickname lookup and validation. Phones open a challenge on its own screen; wide screens show the list and detail side by side.
+- **Challenge detail**: head-to-head result, exact playable question handoff, expiry check, and question-by-question breakdown hydrated from both players' submitted results.
+- **Challenge alerts** ([notification_service.dart](lib/core/services/notification_service.dart), [challenge_alert_watcher.dart](lib/features/competition/challenge_alert_watcher.dart)): local notifications when a friend sends a challenge or finishes one, opening `/arena/challenge/:id` on tap.
 
 ### Firebase
 - `FirestoreDataSource` has the cloud operations for profiles, unique nicknames, match uploads, leaderboards, challenges and shared question packs.
@@ -94,22 +95,17 @@ The app uses MVVM. Screens read `ChangeNotifier` view models through Provider, v
 ## Not done yet
 
 - **General offline trivia cache**: gameplay consumes the configured API, while general question caching/no-repeat policy still needs the content pipeline. Stored packs can be played locally.
-- **Uploading scores**: rows in `pending_scores` are created but never sent to Firestore.
-- **Leaderboards and challenges** still use mock data (`MockCompetitionData`). Firestore support exists but isn't connected to them.
-- **Pack sharing in the app**: `PackRepository` is created without a cloud source, so packs stay on the phone. Sharing works in tests with a fake cloud.
-- **Voice commands across other main screens**: setup and quiz speech are connected; placing navigation voice controls on other feature screens remains separate integration work.
-- **Notifications**: the reminder switches are saved, but `flutter_local_notifications` isn't used yet.
-- **Progression**: the XP, level and streak rules aren't written yet ([progression.dart](lib/domain/progression.dart)).
+- **Daily & streak reminder scheduling**: challenge alerts are wired with `flutter_local_notifications`; scheduled daily/streak reminders still need timezone scheduling.
 - `Player` and `PlayerProfile` both model the player and should be merged.
 
 ## Tests
 
-The existing team suites and gameplay suite contain 121 tests. The database tests use an in-memory or temporary database through `sqflite_common_ffi`.
+The existing team suites and gameplay suite contain 149 tests. The database tests use an in-memory or temporary database through `sqflite_common_ffi`, and Firestore competition tests use `fake_cloud_firestore`. Run `./scripts/run_tests.sh` (see [scripts/README.md](scripts/README.md)) to execute everything and save logs.
 
 | Folder | Tests | What they cover |
 |---|---|---|
 | [test/quiz/](test/quiz/) | 14 | Scoring, sessions, lifelines, timer, setup, actual saving, challenge payloads, voice and responsive completion |
-| [test/member4/](test/member4/) | 40 | Competition rules, view models, and widgets on phone, tablet and dark theme |
+| [test/member4/](test/member4/) | 65 | Competition rules, progression (XP/level/streak), Firestore conflict rules, cloud repos & offline sync, challenge alerts, view models, and widgets on phone, tablet and dark theme |
 | [test/member5/](test/member5/) | 13 | Saving matches, transactions, stats, cascade deletes, settings, Home and Profile view models |
 | [test/network/](test/network/) | 6 | Dio interceptors and the env config |
 | [test/packs/](test/packs/) | 48 | Pack database and upgrades, repository, sharing with a fake cloud, view models, screens, question parsing |

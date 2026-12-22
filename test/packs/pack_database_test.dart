@@ -215,7 +215,13 @@ void main() {
 
       expect(await db.getVersion(), AppDatabase.version);
       for (final table in oldTables) {
-        expect(await db.query(table), before[table], reason: table);
+        // Only the old columns: an upgrade may add new ones.
+        final columns = before[table]!.first.keys.toList();
+        expect(
+          await db.query(table, columns: columns),
+          before[table],
+          reason: table,
+        );
         expect(before[table], hasLength(1), reason: table);
       }
     });

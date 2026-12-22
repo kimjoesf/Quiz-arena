@@ -8,8 +8,8 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 class AppDatabase {
   /// Version 1 had Member 5's tables. Version 2 added either the categories
   /// cache or the question packs (two branches both used 2). Version 3 has
-  /// both.
-  static const version = 3;
+  /// both. Version 4 added pending_scores.last_error.
+  static const version = 4;
 
   /// Opens the encrypted database file (creates it the first time).
   static Future<Database> open() async {
@@ -95,7 +95,8 @@ class AppDatabase {
         match_id TEXT NOT NULL UNIQUE REFERENCES matches(id) ON DELETE CASCADE,
         status TEXT NOT NULL DEFAULT 'pending',
         attempts INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        last_error TEXT
       )''');
 
     await _createCategories(db);
@@ -113,6 +114,9 @@ class AppDatabase {
     if (oldVersion < 3) {
       await _createCategories(db);
       await _createPackTables(db);
+    }
+    if (oldVersion < 4) {
+      await db.execute('ALTER TABLE pending_scores ADD COLUMN last_error TEXT');
     }
   }
 

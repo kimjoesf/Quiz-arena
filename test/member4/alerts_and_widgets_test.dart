@@ -286,5 +286,74 @@ void main() {
       expect(button.onPressed, isNull);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('LeaderboardsScreen shows sign-in prompt for cloud guest', (
+      tester,
+    ) async {
+      final cloud = FirestoreDataSource(FakeFirebaseFirestore());
+      final repo = LeaderboardRepository(cloud: cloud);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider.value(value: repo),
+            ChangeNotifierProvider(
+              create: (_) => LeaderboardViewModel(
+                repo,
+                currentPlayerId: 'guest',
+                isGuest: true,
+              )..load(),
+            ),
+          ],
+          child: const MaterialApp(home: LeaderboardsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Sign in to view global and weekly leaderboards.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ChallengeDetailScreen hides play button when challenge is declined', (
+      tester,
+    ) async {
+      final declinedChallenge = Challenge(
+        id: 'dec-1',
+        direction: ChallengeDirection.received,
+        opponentName: 'Omar',
+        category: 'History',
+        difficulty: 'medium',
+        questionCount: 5,
+        status: ChallengeStatus.declined,
+        playableQuestions: const [
+          Question(
+            id: 'q1',
+            text: 'Year WWII ended?',
+            options: ['1945', '1939', '1918', '1950'],
+            correctIndex: 0,
+          ),
+        ],
+      );
+      final repo = ChallengeRepository(seed: [declinedChallenge]);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider.value(value: repo),
+            ChangeNotifierProvider(
+              create: (_) => ChallengeDetailViewModel(repo, 'dec-1')..load(),
+            ),
+          ],
+          child: const MaterialApp(home: ChallengeDetailScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Play challenge'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

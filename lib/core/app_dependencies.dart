@@ -28,6 +28,7 @@ import 'database/app_database.dart';
 import 'errors/app_exception.dart';
 import 'network/dio_client.dart';
 import 'services/notification_service.dart';
+import 'services/reminder_service.dart';
 import 'services/speech_service.dart';
 import 'services/sync_service.dart';
 
@@ -38,6 +39,7 @@ class AppDependencies {
     required this.settings,
     required this.speech,
     required this.notifications,
+    required this.reminders,
     required this.challengeAlerts,
     required this.activePlayer,
     required this.matches,
@@ -53,6 +55,7 @@ class AppDependencies {
   final SettingsRepository settings;
   final SpeechService speech;
   final NotificationService notifications;
+  final ReminderService reminders;
   final ChallengeAlertWatcher challengeAlerts;
   final ValueNotifier<PlayerProfile?> activePlayer;
   final MatchRepository matches;
@@ -126,6 +129,7 @@ class AppDependencies {
     return AppDependencies(
       speech: SpeechService(),
       notifications: notifications,
+      reminders: ReminderService(notifications, settings, matches),
       challengeAlerts: challengeAlerts,
       activePlayer: activePlayer,
       settings: settings,

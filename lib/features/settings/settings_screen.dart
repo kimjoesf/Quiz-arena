@@ -32,6 +32,22 @@ class SettingsScreen extends StatelessWidget {
       onChanged: (value) => vm.setSwitch(key, value),
     );
 
+    // A reminder switch: asks for permission when turned on.
+    Widget reminderSwitch(String title, String key) => SwitchListTile(
+      title: Text(title),
+      value: vm.isOn(key),
+      onChanged: (value) async {
+        final messenger = ScaffoldMessenger.of(context);
+        if (!await vm.setReminder(key, value)) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Allow notifications to get reminders.'),
+            ),
+          );
+        }
+      },
+    );
+
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -52,9 +68,9 @@ class SettingsScreen extends StatelessWidget {
           settingSwitch('Read questions aloud', SettingKeys.readQuestionsAloud),
           settingSwitch('Answer by voice', SettingKeys.voiceAnswers),
           const Divider(),
-          settingSwitch('Daily challenge reminder', SettingKeys.dailyReminder),
+          reminderSwitch('Daily challenge reminder', SettingKeys.dailyReminder),
           settingSwitch('Challenge alerts', SettingKeys.challengeAlerts),
-          settingSwitch('Streak reminder', SettingKeys.streakReminder),
+          reminderSwitch('Streak reminder', SettingKeys.streakReminder),
           if (auth != null && auth.status == AuthStatus.signedIn) ...[
             const Divider(),
             ListTile(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/services/reminder_service.dart';
 import '../../data/repositories/settings_repository.dart';
 
 /// Holds the settings shown on the settings screen, including the theme.
@@ -7,7 +8,9 @@ import '../../data/repositories/settings_repository.dart';
 class SettingsViewModel extends ChangeNotifier {
   final SettingsRepository repository;
 
-  SettingsViewModel(this.repository);
+  final ReminderService? reminders;
+
+  SettingsViewModel(this.repository, {this.reminders});
 
   ThemeMode get themeMode => repository.themeMode;
 
@@ -24,5 +27,18 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> setSwitch(String key, bool value) async {
     await repository.setSwitch(key, value);
     notifyListeners();
+  }
+
+  /// Turns the daily or streak reminder on or off. Returns false when
+  /// notification permission was refused (the switch then stays off).
+  Future<bool> setReminder(String key, bool on) async {
+    var ok = true;
+    if (reminders == null) {
+      await repository.setSwitch(key, on);
+    } else {
+      ok = await reminders!.setEnabled(key, on);
+    }
+    notifyListeners();
+    return ok;
   }
 }

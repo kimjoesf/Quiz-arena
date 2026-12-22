@@ -23,10 +23,12 @@ class QuizArenaApp extends StatefulWidget {
 class _QuizArenaAppState extends State<QuizArenaApp> {
   late final SettingsViewModel _settings = SettingsViewModel(
     widget.deps.settings,
+    reminders: widget.deps.reminders,
   );
   late final HomeViewModel _home = HomeViewModel(
     widget.deps.matches,
     widget.deps.settings,
+    reminders: widget.deps.reminders,
   );
   late final ProfileViewModel _profile = ProfileViewModel(
     widget.deps.matches,
@@ -48,6 +50,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _auth.addListener(_reloadPlayer);
     _router = createRouter(_auth);
     widget.deps.notifications.init(onTap: (route) => _router.go(route));
+    widget.deps.reminders.restore(); // waits for init, then reschedules
     // Refresh Home's "waiting to upload" count after each sync.
     widget.deps.sync?.addListener(_home.load);
     _packs.retryUploadsWhen(Connectivity().onConnectivityChanged);

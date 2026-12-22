@@ -211,5 +211,18 @@ void main() {
 
       expect(find.text('This challenge could not be found.'), findsOneWidget);
     });
+
+    testWidgets('tablet dark theme renders summary and breakdown side by side', (
+      tester,
+    ) async {
+      _setSize(tester, _tablet);
+      await tester.pumpWidget(_host(child: _detail('c2'), mode: ThemeMode.dark));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Row), findsWidgets);
+      expect(find.text('You win!'), findsOneWidget);
+      expect(find.text('Question breakdown'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

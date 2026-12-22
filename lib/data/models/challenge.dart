@@ -25,23 +25,56 @@ class ChallengeQuestion {
   });
 }
 
+/// One player's answer to a single question inside a challenge result.
+class ChallengeAnswer {
+  final String text;
+  final String correctAnswer;
+  final bool isCorrect;
+  final int timeMs;
+
+  const ChallengeAnswer({
+    required this.text,
+    required this.correctAnswer,
+    required this.isCorrect,
+    required this.timeMs,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'text': text,
+    'correctAnswer': correctAnswer,
+    'isCorrect': isCorrect,
+    'timeMs': timeMs,
+  };
+
+  factory ChallengeAnswer.fromJson(Map<String, dynamic> json) =>
+      ChallengeAnswer(
+        text: json['text'] as String? ?? '',
+        correctAnswer: json['correctAnswer'] as String? ?? '',
+        isCorrect: json['isCorrect'] as bool? ?? false,
+        timeMs: (json['timeMs'] as num?)?.toInt() ?? 0,
+      );
+}
+
 /// One player's finished attempt at a challenge
 /// (Firestore: challenges/{id}/results/{playerId}). Only the first counts.
 class ChallengeResult {
   final String playerId;
   final int score;
   final int timeMs;
+  final List<ChallengeAnswer> answers;
 
   const ChallengeResult({
     required this.playerId,
     required this.score,
     required this.timeMs,
+    this.answers = const [],
   });
 
   Map<String, dynamic> toJson() => {
     'playerId': playerId,
     'score': score,
     'timeMs': timeMs,
+    if (answers.isNotEmpty) 'answers': answers.map((a) => a.toJson()).toList(),
   };
 
   factory ChallengeResult.fromJson(Map<String, dynamic> json) =>
@@ -49,6 +82,10 @@ class ChallengeResult {
         playerId: json['playerId'] as String,
         score: (json['score'] as num).toInt(),
         timeMs: (json['timeMs'] as num).toInt(),
+        answers: [
+          for (final a in (json['answers'] as List? ?? const []))
+            ChallengeAnswer.fromJson(Map<String, dynamic>.from(a as Map)),
+        ],
       );
 }
 
@@ -69,11 +106,23 @@ class Challenge {
   final List<ChallengeQuestion> questions;
   final List<Question> playableQuestions;
   final DateTime? createdAt; // set for challenges read from Firestore
+  final String challengerId;
+  final String challengerName;
+  final String opponentId;
+  final List<String> completedBy;
 
   /// The challenge document in Firestore (challenges/{id}).
   Map<String, dynamic> toJson() => {
-    'playableQuestions': playableQuestions.map((q) => q.toJson()).toList(),
+    'challengerId': challengerId,
+    'challengerName': challengerName,
+    'opponentId': opponentId,
     'opponentName': opponentName,
+    'participants': [
+      if (challengerId.isNotEmpty) challengerId,
+      if (opponentId.isNotEmpty) opponentId,
+    ],
+    'completedBy': completedBy,
+    'playableQuestions': playableQuestions.map((q) => q.toJson()).toList(),
     'category': category,
     'difficulty': difficulty,
     'questionCount': questionCount,
@@ -81,22 +130,34 @@ class Challenge {
     'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
   };
 
-  factory Challenge.fromJson(String id, Map<String, dynamic> json) => Challenge(
-    id: id,
-    direction: ChallengeDirection.received,
-    opponentName: json['opponentName'] as String? ?? '',
-    category: json['category'] as String? ?? '',
-    difficulty: json['difficulty'] as String? ?? 'medium',
-    questionCount: (json['questionCount'] as num?)?.toInt() ?? 0,
-    status: ChallengeStatus.values.byName(
-      json['status'] as String? ?? 'pending',
-    ),
-    playableQuestions: [
-      for (final q in (json['playableQuestions'] as List? ?? []))
-        Question.fromJson(Map<String, dynamic>.from(q as Map)),
-    ],
-    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
-  );
+  factory Challenge.fromJson(String id, Map<String, dynamic> json) {
+    final rawStatus = json['status'] as String? ?? 'pending';
+    final status = ChallengeStatus.values.firstWhere(
+      (s) => s.name == rawStatus,
+      orElse: () => ChallengeStatus.pending,
+    );
+    return Challenge(
+      id: id,
+      direction: ChallengeDirection.received,
+      challengerId: json['challengerId'] as String? ?? '',
+      challengerName: json['challengerName'] as String? ?? '',
+      opponentId: json['opponentId'] as String? ?? '',
+      opponentName: json['opponentName'] as String? ?? '',
+      completedBy: [
+        for (final uid in (json['completedBy'] as List? ?? const []))
+          uid.toString(),
+      ],
+      category: json['category'] as String? ?? '',
+      difficulty: json['difficulty'] as String? ?? 'medium',
+      questionCount: (json['questionCount'] as num?)?.toInt() ?? 0,
+      status: status,
+      playableQuestions: [
+        for (final q in (json['playableQuestions'] as List? ?? []))
+          Question.fromJson(Map<String, dynamic>.from(q as Map)),
+      ],
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+    );
+  }
 
   const Challenge({
     required this.id,
@@ -113,29 +174,128 @@ class Challenge {
     this.questions = const [],
     this.createdAt,
     this.playableQuestions = const [],
+    this.challengerId = '',
+    this.challengerName = '',
+    this.opponentId = '',
+    this.completedBy = const [],
   });
 
   bool get hasMyResult => myScore != null;
 
+  /// Projects a cloud challenge and its submitted results into [currentUid]'s
+  /// point of view (sent vs received, scores, and question-by-question review).
+  Challenge forViewer(
+    String currentUid,
+    Map<String, ChallengeResult> results,
+  ) {
+    final isSender = challengerId == currentUid;
+    final otherUid = isSender ? opponentId : challengerId;
+    final otherLabel = isSender
+        ? opponentName
+        : (challengerName.isNotEmpty ? challengerName : opponentName);
+
+    final mine = results[currentUid];
+    final theirs = otherUid.isNotEmpty ? results[otherUid] : null;
+    final breakdown = _buildBreakdown(mine, theirs);
+
+    final resolvedStatus = mine != null
+        ? ChallengeStatus.completed
+        : status;
+
+    return Challenge(
+      id: id,
+      direction: isSender
+          ? ChallengeDirection.sent
+          : ChallengeDirection.received,
+      opponentName: otherLabel,
+      category: category,
+      difficulty: difficulty,
+      questionCount: questionCount > 0
+          ? questionCount
+          : playableQuestions.length,
+      status: resolvedStatus,
+      myScore: mine?.score,
+      opponentScore: theirs?.score,
+      myTimeMs: mine?.timeMs,
+      opponentTimeMs: theirs?.timeMs,
+      questions: breakdown,
+      playableQuestions: playableQuestions,
+      createdAt: createdAt,
+      challengerId: challengerId,
+      challengerName: challengerName,
+      opponentId: opponentId,
+      completedBy: completedBy,
+    );
+  }
+
+  List<ChallengeQuestion> _buildBreakdown(
+    ChallengeResult? mine,
+    ChallengeResult? theirs,
+  ) {
+    if (mine == null && theirs == null) return questions;
+    final myAnswers = mine?.answers ?? const [];
+    final theirAnswers = theirs?.answers ?? const [];
+    final count = playableQuestions.isNotEmpty
+        ? playableQuestions.length
+        : (myAnswers.length > theirAnswers.length
+              ? myAnswers.length
+              : theirAnswers.length);
+    if (count == 0) return questions;
+
+    final rows = <ChallengeQuestion>[];
+    for (var i = 0; i < count; i++) {
+      final myAns = i < myAnswers.length ? myAnswers[i] : null;
+      final theirAns = i < theirAnswers.length ? theirAnswers[i] : null;
+      final base = i < playableQuestions.length ? playableQuestions[i] : null;
+      final text = base?.text ?? myAns?.text ?? theirAns?.text ?? '';
+      final correct =
+          (base != null &&
+              base.correctIndex >= 0 &&
+              base.correctIndex < base.options.length)
+          ? base.options[base.correctIndex]
+          : (myAns?.correctAnswer ?? theirAns?.correctAnswer ?? '');
+      rows.add(
+        ChallengeQuestion(
+          text: text,
+          correctAnswer: correct,
+          myCorrect: myAns?.isCorrect ?? false,
+          opponentCorrect: theirAns?.isCorrect ?? false,
+          myTimeMs: myAns?.timeMs ?? 0,
+          opponentTimeMs: theirAns?.timeMs ?? 0,
+        ),
+      );
+    }
+    return rows;
+  }
+
   Challenge copyWith({
+    ChallengeDirection? direction,
+    String? opponentName,
     ChallengeStatus? status,
     int? myScore,
+    int? opponentScore,
     int? myTimeMs,
+    int? opponentTimeMs,
     List<ChallengeQuestion>? questions,
+    List<String>? completedBy,
   }) => Challenge(
     id: id,
-    direction: direction,
-    opponentName: opponentName,
+    direction: direction ?? this.direction,
+    opponentName: opponentName ?? this.opponentName,
     category: category,
     difficulty: difficulty,
     questionCount: questionCount,
     status: status ?? this.status,
     myScore: myScore ?? this.myScore,
-    opponentScore: opponentScore,
+    opponentScore: opponentScore ?? this.opponentScore,
     myTimeMs: myTimeMs ?? this.myTimeMs,
-    opponentTimeMs: opponentTimeMs,
+    opponentTimeMs: opponentTimeMs ?? this.opponentTimeMs,
     questions: questions ?? this.questions,
     playableQuestions: playableQuestions,
     createdAt: createdAt,
+    challengerId: challengerId,
+    challengerName: challengerName,
+    opponentId: opponentId,
+    completedBy: completedBy ?? this.completedBy,
   );
 }

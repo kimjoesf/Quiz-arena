@@ -43,9 +43,22 @@ class PackLocalDataSource {
     return rows.isEmpty ? null : _toPack(rows.first);
   }
 
+  /// Returns the packs that [userId] shared while offline, oldest first.
+  Future<List<QuestionPack>> getWaitingPacks(String userId) async {
+    final rows = await db.query(
+      'question_packs',
+      where: "status = 'waiting' AND upload_user_id = ?",
+      whereArgs: [userId],
+      orderBy: 'updated_at',
+    );
+    return [for (final row in rows) await _toPack(row)];
+  }
+
   /// Adds the pack, or updates it if it already exists, together with its
   /// questions in ONE transaction: either everything is saved or nothing is.
-  Future<void> savePack(QuestionPack pack) async {
+  /// [uploadUserId] is only given for a pack that waits to be uploaded.
+  /// Leaving it out keeps the saved value, so editing does not lose it.
+  Future<void> savePack(QuestionPack pack, {String? uploadUserId}) async {
     final row = {
       'id': pack.id,
       'title': pack.title,
@@ -53,6 +66,7 @@ class PackLocalDataSource {
       'creator_id': pack.creatorId,
       'status': pack.status,
       'updated_at': pack.updatedAt.toUtc().toIso8601String(),
+      'upload_user_id': ?uploadUserId,
     };
 
     await db.transaction((txn) async {

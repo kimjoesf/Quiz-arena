@@ -1,12 +1,19 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/database/app_database.dart';
+import 'package:quiz_arena/core/errors/app_exception.dart';
 import 'package:quiz_arena/data/datasources/pack_local_data_source.dart';
+import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/models/question_pack.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/packs/packs_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'fake_pack_cloud.dart';
 
 QuestionPack pack(String id, {String creatorId = 'guest'}) => QuestionPack(
   id: id,
@@ -44,6 +51,47 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  test('uploads waiting packs when the connection returns', () async {
+    final cloud = FakePackCloud()..error = const NetworkException();
+    final shared = PackRepository(
+      PackLocalDataSource(db),
+      cloud: cloud,
+      signedInUserId: () => 'uid-1',
+    );
+    final vm = PacksViewModel(shared, await settingsFor('uid-1'));
+    final changes = StreamController<List<ConnectivityResult>>();
+    addTearDown(changes.close);
+    addTearDown(vm.dispose);
+
+    final questions = List.generate(
+      5,
+      (i) => Question(
+        id: 'q$i',
+        text: 'Question $i?',
+        options: const ['A', 'B', 'C', 'D'],
+        correctIndex: 0,
+      ),
+    );
+    await shared.publishPack(
+      pack('p1', creatorId: 'uid-1').copyWith(questions: questions),
+    );
+    await vm.load();
+    await vm.retryUploads(); // still offline
+    vm.retryUploadsWhen(changes.stream);
+    cloud.error = null;
+
+    changes.add([ConnectivityResult.none]);
+    await pumpEventQueue();
+    expect(cloud.uploads, 0);
+
+    changes.add([ConnectivityResult.wifi]);
+    // The retry ends by reading the list again.
+    while (!vm.packs.any((p) => p.status == 'published')) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(cloud.uploads, 1);
+  });
 
   test('starts loading, then has no packs', () async {
     expect(viewModel.isLoading, isTrue);

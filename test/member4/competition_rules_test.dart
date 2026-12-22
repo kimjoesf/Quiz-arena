@@ -85,6 +85,11 @@ void main() {
       expect(ChallengeRules.winner(_challenge(myScore: 500)), isNull);
       expect(ChallengeRules.winner(_challenge()), isNull);
     });
+
+    test('equal points with missing times falls back to draw', () {
+      final c = _challenge(myScore: 700, theirScore: 700, myTimeMs: 12000);
+      expect(ChallengeRules.winner(c), ChallengeWinner.draw);
+    });
   });
 
   group('ChallengeRules.canRecordAttempt (first completed attempt counts)', () {
@@ -161,6 +166,13 @@ void main() {
 
     test('empty input gives an empty board', () {
       expect(LeaderboardRules.rank(const []), isEmpty);
+    });
+
+    test('single entry gets rank 1 without mutating input list', () {
+      final source = [_entry('Nader', 600, 80)];
+      final ranked = LeaderboardRules.rank(source);
+      expect(ranked.single.rank, 1);
+      expect(ranked.single.entry.nickname, 'Nader');
     });
   });
 }

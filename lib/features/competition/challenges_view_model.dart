@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../core/errors/app_exception.dart';
 import '../../core/rules/competition_rules.dart';
 import '../../data/models/challenge.dart';
 import '../../data/repositories/challenge_repository.dart';
@@ -7,10 +10,12 @@ import '../../data/repositories/challenge_repository.dart';
 /// State for the Arena challenges screen: the Received/Sent tab, the selected
 /// challenge (wide layouts) and the accept, decline and send actions.
 class ChallengesViewModel extends ChangeNotifier {
-  ChallengesViewModel(this._repository);
+  ChallengesViewModel(this._repository, {this.isGuest = false});
 
   final ChallengeRepository _repository;
+  final bool isGuest;
 
+  StreamSubscription<List<Challenge>>? _sub;
   List<Challenge> _all = const [];
   ChallengeDirection _direction = ChallengeDirection.received;
   String? _selectedId;
@@ -22,6 +27,8 @@ class ChallengesViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   ChallengeDirection get direction => _direction;
   String? get selectedId => _selectedId;
+  bool get isCloudBacked => _repository.isCloudBacked;
+  bool get requiresSignIn => isGuest && _repository.isCloudBacked;
 
   /// Challenges for the tab that is currently open.
   List<Challenge> get visible =>
@@ -31,14 +38,50 @@ class ChallengesViewModel extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _notify();
+
+    if (requiresSignIn) {
+      _all = const [];
+      _isLoading = false;
+      _notify();
+      return;
+    }
+
+    if (_repository.isCloudBacked) {
+      await _sub?.cancel();
+      final firstLoad = Completer<void>();
+      _sub = _repository.watchAll().listen(
+        (items) {
+          _all = items;
+          _errorMessage = null;
+          _isLoading = false;
+          _notify();
+          if (!firstLoad.isCompleted) firstLoad.complete();
+        },
+        onError: (Object error) {
+          _errorMessage = error is AppException
+              ? error.message
+              : 'Could not load challenges. Please try again.';
+          _isLoading = false;
+          _notify();
+          if (!firstLoad.isCompleted) firstLoad.complete();
+        },
+      );
+      await firstLoad.future;
+      return;
+    }
+
     try {
       _all = await _repository.fetchAll();
+    } on AppException catch (e) {
+      _errorMessage = e.message;
     } catch (_) {
       _errorMessage = 'Could not load challenges. Please try again.';
     }
     _isLoading = false;
     _notify();
   }
+
+  Future<void> refresh() => load();
 
   void setDirection(ChallengeDirection direction) {
     if (direction == _direction) return;
@@ -58,8 +101,15 @@ class ChallengesViewModel extends ChangeNotifier {
   Future<void> decline(String id) => _respond(id, accept: false);
 
   Future<void> _respond(String id, {required bool accept}) async {
-    await _repository.respond(id, accept: accept);
-    await load();
+    try {
+      await _repository.respond(id, accept: accept);
+      if (!_repository.isCloudBacked) {
+        await load();
+      }
+    } on AppException catch (e) {
+      _errorMessage = e.message;
+      _notify();
+    }
   }
 
   /// Sends a challenge. Returns an error message to show the user, or null
@@ -70,6 +120,9 @@ class ChallengesViewModel extends ChangeNotifier {
     required String difficulty,
     required int questionCount,
   }) async {
+    if (requiresSignIn) {
+      return 'Sign in with an account to challenge a friend.';
+    }
     final error =
         ChallengeRules.validateNickname(opponentName) ??
         ChallengeRules.validateQuestionCount(questionCount);
@@ -82,11 +135,19 @@ class ChallengesViewModel extends ChangeNotifier {
         difficulty: difficulty,
         questionCount: questionCount,
       );
+    } on AppException catch (e) {
+      return e.message;
+    } on ArgumentError catch (e) {
+      return e.message?.toString() ?? 'Invalid challenge input.';
     } catch (_) {
       return 'Could not send the challenge. Please try again.';
     }
     _direction = ChallengeDirection.sent;
-    await load();
+    if (!_repository.isCloudBacked) {
+      await load();
+    } else {
+      _notify();
+    }
     return null;
   }
 
@@ -97,6 +158,7 @@ class ChallengesViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _sub?.cancel();
     super.dispose();
   }
 }

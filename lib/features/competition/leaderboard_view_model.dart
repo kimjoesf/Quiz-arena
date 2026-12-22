@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/errors/app_exception.dart';
 import '../../core/rules/competition_rules.dart';
 import '../../data/models/leaderboard_entry.dart';
 import '../../data/repositories/leaderboard_repository.dart';
@@ -7,10 +8,17 @@ import '../../data/repositories/leaderboard_repository.dart';
 /// Holds the global/weekly leaderboard state. It lives above the widgets, so
 /// the selected tab survives screen rotation.
 class LeaderboardViewModel extends ChangeNotifier {
-  LeaderboardViewModel(this._repository, {required this.currentPlayerId});
+  LeaderboardViewModel(
+    this._repository, {
+    required this.currentPlayerId,
+    this.isGuest = false,
+    this.onSyncPending,
+  });
 
   final LeaderboardRepository _repository;
   final String currentPlayerId;
+  final bool isGuest;
+  final Future<void> Function()? onSyncPending;
 
   LeaderboardPeriod _period = LeaderboardPeriod.global;
   List<RankedEntry> _ranked = const [];
@@ -22,6 +30,7 @@ class LeaderboardViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   List<RankedEntry> get ranked => _ranked;
+  bool get isCloudBacked => _repository.isCloudBacked;
 
   /// The top three players, shown as the podium.
   List<RankedEntry> get podium => _ranked.take(3).toList();
@@ -37,6 +46,22 @@ class LeaderboardViewModel extends ChangeNotifier {
     return null;
   }
 
+  /// Short spoken summary for text-to-speech on the leaderboards screen.
+  String speechSummary() {
+    final label = _period == LeaderboardPeriod.global ? 'global' : 'weekly';
+    final mine = myEntry;
+    if (mine != null) {
+      return 'You are ranked number ${mine.rank} on the $label leaderboard '
+          'with ${mine.entry.points} points.';
+    }
+    if (_ranked.isNotEmpty) {
+      final top = _ranked.first.entry;
+      return 'Top player on the $label leaderboard is ${top.nickname} '
+          'with ${top.points} points.';
+    }
+    return 'There are no scores on the $label leaderboard yet.';
+  }
+
   Future<void> load() async {
     _isLoading = true;
     _errorMessage = null;
@@ -44,11 +69,27 @@ class LeaderboardViewModel extends ChangeNotifier {
     try {
       final entries = await _repository.fetch(_period);
       _ranked = LeaderboardRules.rank(entries);
+    } on AppException catch (e) {
+      _ranked = const [];
+      _errorMessage = e.message;
     } catch (_) {
+      _ranked = const [];
       _errorMessage = 'Could not load the leaderboard. Please try again.';
     }
     _isLoading = false;
     _notify();
+  }
+
+  /// Syncs any queued local scores first, then reloads the active table.
+  Future<void> refresh() async {
+    if (!isGuest && onSyncPending != null) {
+      try {
+        await onSyncPending!();
+      } catch (_) {
+        // Still try reloading the latest board even if sync failed.
+      }
+    }
+    await load();
   }
 
   /// Switches between Global and Weekly and loads that table.

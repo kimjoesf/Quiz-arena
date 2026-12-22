@@ -88,7 +88,7 @@ class AuthRepository {
 
   Future<void> signOut() async {
     await _auth?.signOut();
-    await _settings.setGuest(false);
+    await _settings.clearSession();
   }
 
   FirebaseAuthSource _requireAuthSource() {

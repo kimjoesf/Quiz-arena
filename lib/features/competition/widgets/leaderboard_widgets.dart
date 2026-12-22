@@ -51,6 +51,11 @@ class _PodiumPlace extends StatelessWidget {
       _ => (scheme.tertiary, scheme.onTertiary),
     };
 
+    final trimmed = entry.nickname.trim();
+    final initial = trimmed.isEmpty
+        ? '?'
+        : trimmed.characters.first.toUpperCase();
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -58,7 +63,7 @@ class _PodiumPlace extends StatelessWidget {
           radius: row!.rank == 1 ? 30 : 24,
           backgroundColor: medal,
           child: Text(
-            entry.nickname.characters.first.toUpperCase(),
+            initial,
             style: textTheme.titleLarge?.copyWith(color: onMedal),
           ),
         ),

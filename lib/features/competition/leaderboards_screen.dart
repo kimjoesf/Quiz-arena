@@ -1,9 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/services/speech_service.dart';
 import '../../data/models/leaderboard_entry.dart';
+import '../shared/widgets.dart';
 import 'leaderboard_view_model.dart';
 import 'widgets/leaderboard_widgets.dart';
+
+SpeechService? _maybeSpeech(BuildContext context) {
+  try {
+    return Provider.of<SpeechService>(context, listen: false);
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
 
 /// Global and weekly rankings: podium, the rest of the list and the player's
 /// own rank pinned at the bottom.
@@ -13,9 +23,27 @@ class LeaderboardsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<LeaderboardViewModel>();
+    final speech = _maybeSpeech(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Leaderboards')),
+      appBar: AppBar(
+        title: const Text('Leaderboards'),
+        actions: [
+          if (speech != null) ...[
+            IconButton(
+              tooltip: 'Read rank aloud',
+              icon: const Icon(Icons.volume_up_outlined),
+              onPressed: () => speech.speak(vm.speechSummary()),
+            ),
+            const VoiceCommandButton(),
+          ],
+          IconButton(
+            tooltip: 'Refresh leaderboard',
+            icon: const Icon(Icons.refresh),
+            onPressed: vm.isLoading ? null : vm.refresh,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
@@ -56,11 +84,36 @@ class _Body extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (vm.errorMessage != null) {
-      return Center(child: Text(vm.errorMessage!));
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(vm.errorMessage!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: vm.refresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
     }
     if (vm.ranked.isEmpty) {
-      return const Center(
-        child: Text('No scores yet. Play a game to get on the board.'),
+      return RefreshIndicator(
+        onRefresh: vm.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 120),
+            Center(
+              child: Text('No scores yet. Play a game to get on the board.'),
+            ),
+          ],
+        ),
       );
     }
 
@@ -80,11 +133,15 @@ class _Body extends StatelessWidget {
               ),
               Expanded(
                 flex: 6,
-                child: ListView(
-                  children: [
-                    for (final row in vm.others)
-                      LeaderboardRankTile(row: row, isMe: isMe(row)),
-                  ],
+                child: RefreshIndicator(
+                  onRefresh: vm.refresh,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      for (final row in vm.others)
+                        LeaderboardRankTile(row: row, isMe: isMe(row)),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -92,12 +149,16 @@ class _Body extends StatelessWidget {
         }
 
         // Phone: podium on top, then the list.
-        return ListView(
-          children: [
-            LeaderboardPodium(top: vm.podium),
-            for (final row in vm.others)
-              LeaderboardRankTile(row: row, isMe: isMe(row)),
-          ],
+        return RefreshIndicator(
+          onRefresh: vm.refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              LeaderboardPodium(top: vm.podium),
+              for (final row in vm.others)
+                LeaderboardRankTile(row: row, isMe: isMe(row)),
+            ],
+          ),
         );
       },
     );

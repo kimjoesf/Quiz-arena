@@ -3,13 +3,24 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/routing/route_names.dart';
+import '../../core/services/speech_service.dart';
 import '../../data/models/challenge.dart';
 import '../../data/repositories/challenge_repository.dart';
+import '../shared/widgets.dart';
 import 'challenge_detail_screen.dart';
 import 'challenge_detail_view_model.dart';
 import 'challenges_view_model.dart';
 import 'widgets/challenge_widgets.dart';
 import 'widgets/create_challenge_sheet.dart';
+
+bool _hasSpeech(BuildContext context) {
+  try {
+    Provider.of<SpeechService>(context, listen: false);
+    return true;
+  } on ProviderNotFoundException {
+    return false;
+  }
+}
 
 /// Received and sent challenges, plus the "Challenge a friend" action.
 /// Phones open a challenge on its own screen. Wide screens show the selected
@@ -22,30 +33,75 @@ class ChallengesScreen extends StatelessWidget {
     final vm = context.watch<ChallengesViewModel>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Arena challenges')),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Challenge a friend'),
-        onPressed: () => showCreateChallengeSheet(
-          context,
-          onSend:
-              ({
-                required opponentName,
-                required category,
-                required difficulty,
-                required questionCount,
-              }) => vm.sendChallenge(
-                opponentName: opponentName,
-                category: category,
-                difficulty: difficulty,
-                questionCount: questionCount,
-              ),
-        ),
+      appBar: AppBar(
+        title: const Text('Arena challenges'),
+        actions: [
+          if (_hasSpeech(context)) const VoiceCommandButton(),
+          IconButton(
+            tooltip: 'Refresh challenges',
+            icon: const Icon(Icons.refresh),
+            onPressed: vm.isLoading ? null : vm.refresh,
+          ),
+        ],
       ),
+      floatingActionButton: vm.requiresSignIn
+          ? null
+          : FloatingActionButton.extended(
+              icon: const Icon(Icons.add),
+              label: const Text('Challenge a friend'),
+              onPressed: () => showCreateChallengeSheet(
+                context,
+                onSend:
+                    ({
+                      required opponentName,
+                      required category,
+                      required difficulty,
+                      required questionCount,
+                    }) => vm.sendChallenge(
+                      opponentName: opponentName,
+                      category: category,
+                      difficulty: difficulty,
+                      questionCount: questionCount,
+                    ),
+              ),
+            ),
       body: vm.isLoading
           ? const Center(child: CircularProgressIndicator())
+          : vm.requiresSignIn
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_outline, size: 48),
+                    SizedBox(height: 12),
+                    Text(
+                      'Sign in to send and receive friend challenges.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            )
           : vm.errorMessage != null
-          ? Center(child: Text(vm.errorMessage!))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(vm.errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: vm.refresh,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxWidth >= 600) {
@@ -100,40 +156,50 @@ class _ChallengeList extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: items.isEmpty
-              ? Center(
-                  child: Text(
-                    vm.direction == ChallengeDirection.received
-                        ? 'No challenges received yet.'
-                        : 'You have not sent any challenges yet.',
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                  children: [
-                    for (final challenge in items)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: ChallengeCard(
-                          challenge: challenge,
-                          isSelected: wide && vm.selectedId == challenge.id,
-                          onTap: () => _open(context, challenge.id),
-                          onAccept:
-                              challenge.direction ==
-                                      ChallengeDirection.received &&
-                                  challenge.status == ChallengeStatus.pending
-                              ? () => vm.accept(challenge.id)
-                              : null,
-                          onDecline:
-                              challenge.direction ==
-                                      ChallengeDirection.received &&
-                                  challenge.status == ChallengeStatus.pending
-                              ? () => vm.decline(challenge.id)
-                              : null,
+          child: RefreshIndicator(
+            onRefresh: vm.refresh,
+            child: items.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      const SizedBox(height: 100),
+                      Center(
+                        child: Text(
+                          vm.direction == ChallengeDirection.received
+                              ? 'No challenges received yet.'
+                              : 'You have not sent any challenges yet.',
                         ),
                       ),
-                  ],
-                ),
+                    ],
+                  )
+                : ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    children: [
+                      for (final challenge in items)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: ChallengeCard(
+                            challenge: challenge,
+                            isSelected: wide && vm.selectedId == challenge.id,
+                            onTap: () => _open(context, challenge.id),
+                            onAccept:
+                                challenge.direction ==
+                                        ChallengeDirection.received &&
+                                    challenge.status == ChallengeStatus.pending
+                                ? () => vm.accept(challenge.id)
+                                : null,
+                            onDecline:
+                                challenge.direction ==
+                                        ChallengeDirection.received &&
+                                    challenge.status == ChallengeStatus.pending
+                                ? () => vm.decline(challenge.id)
+                                : null,
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
         ),
       ],
     );

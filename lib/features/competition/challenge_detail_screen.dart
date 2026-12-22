@@ -35,6 +35,25 @@ class ChallengeDetailBody extends StatelessWidget {
     if (vm.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
+    if (vm.errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(vm.errorMessage!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: vm.load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final challenge = vm.challenge;
     if (challenge == null) {
       return const Center(child: Text('This challenge could not be found.'));
@@ -69,6 +88,7 @@ class ChallengeDetailBody extends StatelessWidget {
                           questions: challenge.playableQuestions,
                         ),
                       );
+                      if (!context.mounted) return;
                       await vm.load();
                     },
               child: Text(

@@ -138,6 +138,67 @@ void main() {
       final weekly = await cloud.leaderboard(weekId);
       expect(weekly.single.points, 900);
     });
+
+    test('different ISO weeks stay isolated while global sums across weeks', () async {
+      final week1 = DateTime.utc(2026, 12, 16);
+      final week2 = DateTime.utc(2026, 12, 23);
+
+      await cloud.uploadMatch(
+        MatchUpload(
+          matchId: 'w1-m1',
+          playerId: 'u1',
+          nickname: 'Mona',
+          level: 2,
+          totalScore: 700,
+          correctCount: 4,
+          questionCount: 5,
+          createdAt: week1,
+        ),
+      );
+      await cloud.uploadMatch(
+        MatchUpload(
+          matchId: 'w2-m1',
+          playerId: 'u1',
+          nickname: 'Mona',
+          level: 2,
+          totalScore: 450,
+          correctCount: 3,
+          questionCount: 5,
+          createdAt: week2,
+        ),
+      );
+
+      final boardW1 = await cloud.leaderboard(Progression.weekId(week1));
+      final boardW2 = await cloud.leaderboard(Progression.weekId(week2));
+      final global = await cloud.leaderboard('global');
+
+      expect(boardW1.single.points, 700);
+      expect(boardW2.single.points, 450);
+      expect(global.single.points, 1150);
+    });
+
+    test('leaderboard respects limit and descending score order', () async {
+      final at = DateTime.utc(2026, 12, 20);
+      for (final (id, name, score) in [
+        ('u1', 'Ali', 300),
+        ('u2', 'Mona', 900),
+        ('u3', 'Omar', 650),
+      ]) {
+        await cloud.uploadMatch(
+          MatchUpload(
+            matchId: 'm-$id',
+            playerId: id,
+            nickname: name,
+            level: 1,
+            totalScore: score,
+            createdAt: at,
+          ),
+        );
+      }
+
+      final topTwo = await cloud.leaderboard('global', limit: 2);
+      expect(topTwo.map((e) => e.nickname), ['Mona', 'Omar']);
+    });
   });
 
   group('FirestoreDataSource challenges and first-attempt-only rule', () {

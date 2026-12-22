@@ -5,6 +5,7 @@ import '../../data/repositories/category_repository.dart';
 import 'quiz_config.dart';
 import '../../domain/validators.dart';
 import '../../data/models/category.dart';
+import '../../domain/daily_category.dart';
 
 // State of the Game Setup screen. The categories come from the Open Trivia DB
 // API through CategoryRepository (with the SQLite copy when offline).
@@ -25,18 +26,8 @@ class SetupViewModel extends ChangeNotifier {
     try {
       final list = await categoryRepository.getCategories();
       categories = list;
-      if (mode == QuizMode.daily && categories.isNotEmpty) {
-        final sorted = List<Category>.of(categories)
-          ..sort((a, b) => a.id.compareTo(b.id));
-        final day =
-            DateTime.utc(
-              dailyDate.year,
-              dailyDate.month,
-              dailyDate.day,
-            ).millisecondsSinceEpoch ~/
-            Duration.millisecondsPerDay;
-        selected = sorted[day % sorted.length];
-      }
+      // Same function as Home, so Home shows the category that is played.
+      if (mode == QuizMode.daily) selected = DailyCategory.forDate(dailyDate);
     } on AppException catch (e) {
       error = e.message;
     } catch (e) {

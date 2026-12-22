@@ -70,21 +70,51 @@ void main() {
       },
     );
 
-    test(
-      'a failing repository sets an error message instead of throwing',
-      () async {
-        final vm = LeaderboardViewModel(
-          _FailingLeaderboardRepository(),
-          currentPlayerId: 'guest',
-        );
-        await vm.load();
+      test(
+        'a failing repository sets an error message instead of throwing',
+        () async {
+          final vm = LeaderboardViewModel(
+            _FailingLeaderboardRepository(),
+            currentPlayerId: 'guest',
+          );
+          await vm.load();
 
-        expect(vm.errorMessage, isNotNull);
-        expect(vm.isLoading, isFalse);
-        expect(vm.ranked, isEmpty);
-      },
-    );
-  });
+          expect(vm.errorMessage, isNotNull);
+          expect(vm.isLoading, isFalse);
+          expect(vm.ranked, isEmpty);
+          expect(vm.speechSummary(), contains('no scores'));
+        },
+      );
+
+      test('speechSummary describes player rank or top player when unranked', () async {
+        final rankedVm = LeaderboardViewModel(
+          LeaderboardRepository(),
+          currentPlayerId: MockCompetitionData.currentPlayerId,
+        );
+        await rankedVm.load();
+        expect(rankedVm.speechSummary(), contains('ranked number 8'));
+
+        final unrankedVm = LeaderboardViewModel(
+          LeaderboardRepository(),
+          currentPlayerId: 'nobody',
+        );
+        await unrankedVm.load();
+        expect(unrankedVm.speechSummary(), contains('Top player'));
+      });
+
+      test('refresh runs onSyncPending for signed-in users before reloading', () async {
+        var synced = 0;
+        final vm = LeaderboardViewModel(
+          LeaderboardRepository(),
+          currentPlayerId: MockCompetitionData.currentPlayerId,
+          isGuest: false,
+          onSyncPending: () async => synced++,
+        );
+        await vm.refresh();
+        expect(synced, 1);
+        expect(vm.ranked, isNotEmpty);
+      });
+    });
 
   group('ChallengesViewModel', () {
     late ChallengeRepository repository;

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/routing/route_names.dart';
 import '../../data/models/match_record.dart';
 import 'home_view_model.dart';
+import 'replay_match.dart';
 
 /// The dashboard: daily challenge, streak, game modes and recent games.
 class HomeScreen extends StatelessWidget {
@@ -131,7 +132,17 @@ class _RecentMatches extends StatelessWidget {
             subtitle: Text(
               '${match.correctCount}/${match.questionCount} correct',
             ),
-            trailing: Text('${match.score} pts'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${match.score} pts'),
+                if (canReplay(match)) ...const [
+                  SizedBox(width: 8),
+                  Icon(Icons.replay, semanticLabel: 'Play again'),
+                ],
+              ],
+            ),
+            onTap: canReplay(match) ? () => replayMatch(context, match) : null,
           ),
       ],
     );

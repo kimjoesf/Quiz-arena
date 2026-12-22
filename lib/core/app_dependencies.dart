@@ -12,6 +12,7 @@ import '../data/datasources/firestore_data_source.dart';
 import '../data/datasources/match_local_data_source.dart';
 import '../data/datasources/otdb_api.dart';
 import '../data/datasources/pack_local_data_source.dart';
+import '../data/datasources/question_local_data_source.dart';
 import '../data/models/player_profile.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/category_repository.dart';
@@ -90,7 +91,10 @@ class AppDependencies {
           );
     if (sync != null) unawaited(sync.start());
 
-    final questions = QuizQuestionRepository(OtdbApi(dio));
+    final questions = QuizQuestionRepository(
+      OtdbApi(dio),
+      QuestionLocalDataSource(db),
+    );
     final categories = CategoryRepository(
       OtdbApi(dio),
       CategoryLocalDataSource(db),

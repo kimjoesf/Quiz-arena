@@ -2,7 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/repositories/settings_repository.dart';
+import '../auth/auth_view_model.dart';
 import 'settings_view_model.dart';
+
+AuthViewModel? _maybeAuth(BuildContext context) {
+  try {
+    return context.watch<AuthViewModel>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
 
 /// Theme choice plus voice and notification switches.
 class SettingsScreen extends StatelessWidget {
@@ -11,6 +20,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SettingsViewModel>();
+    final auth = _maybeAuth(context);
 
     // One switch row. Keeps the list below short.
     Widget settingSwitch(String title, String key) => SwitchListTile(
@@ -42,6 +52,21 @@ class SettingsScreen extends StatelessWidget {
           settingSwitch('Daily challenge reminder', SettingKeys.dailyReminder),
           settingSwitch('Challenge alerts', SettingKeys.challengeAlerts),
           settingSwitch('Streak reminder', SettingKeys.streakReminder),
+          if (auth != null && auth.player != null) ...[
+            const Divider(),
+            ListTile(
+              leading: Icon(
+                Icons.logout,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                auth.isGuest ? 'Exit guest mode' : 'Sign out',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              subtitle: Text('Signed in as ${auth.player!.nickname}'),
+              onTap: () => auth.signOut(),
+            ),
+          ],
         ],
       ),
     );

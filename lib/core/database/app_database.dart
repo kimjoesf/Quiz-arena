@@ -10,8 +10,8 @@ class AppDatabase {
   /// cache or the question packs (two branches both used 2). Version 3 has
   /// both. Version 4 added either pending_scores.last_error or
   /// question_packs.upload_user_id (two branches both used 4). Version 5 has
-  /// both.
-  static const version = 5;
+  /// both. Version 6 added the offline question cache.
+  static const version = 6;
 
   /// Opens the encrypted database file (creates it the first time).
   static Future<Database> open() async {
@@ -104,6 +104,7 @@ class AppDatabase {
     await _createCategories(db);
     await _createPackTables(db);
     await _addUploadUser(db);
+    await _createCachedQuestions(db);
   }
 
   /// Brings an older database up to date without touching its data.
@@ -122,6 +123,7 @@ class AppDatabase {
       await _addColumnIfMissing(db, 'pending_scores', 'last_error');
       await _addUploadUser(db);
     }
+    if (oldVersion < 6) await _createCachedQuestions(db);
   }
 
   /// Who asked to share a waiting pack, so a retry never uploads it from
@@ -147,6 +149,26 @@ class AppDatabase {
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL
       )''');
+  }
+
+  /// Cache of API questions, so games can be played offline. options holds
+  /// the four answers as a JSON list.
+  static Future<void> _createCachedQuestions(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cached_questions (
+        id TEXT PRIMARY KEY,
+        category_id TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        text TEXT NOT NULL,
+        options TEXT NOT NULL,
+        correct_index INTEGER NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0,
+        fetched_at TEXT NOT NULL
+      )''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_cached_questions_category '
+      'ON cached_questions(category_id, difficulty)',
+    );
   }
 
   /// Creates Member 3's tables for question packs.

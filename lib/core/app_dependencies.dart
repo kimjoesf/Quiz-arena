@@ -8,19 +8,23 @@ import '../data/datasources/firestore_data_source.dart';
 import '../data/datasources/match_local_data_source.dart';
 import '../data/datasources/otdb_api.dart';
 import '../data/datasources/pack_local_data_source.dart';
+import '../data/models/player_profile.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/category_repository.dart';
-import '../data/repositories/quiz_question_repository.dart';
 import '../data/repositories/challenge_repository.dart';
 import '../data/repositories/leaderboard_repository.dart';
 import '../data/repositories/match_repository.dart';
 import '../data/repositories/pack_repository.dart';
+import '../data/repositories/quiz_question_repository.dart';
 import '../data/repositories/settings_repository.dart';
+import '../features/competition/challenge_alert_watcher.dart';
 import '../firebase_options.dart';
 import 'config/env.dart';
-import 'services/speech_service.dart';
 import 'database/app_database.dart';
+import 'errors/app_exception.dart';
 import 'network/dio_client.dart';
+import 'services/notification_service.dart';
+import 'services/speech_service.dart';
 
 // Creates every repository once at app start and connects it to its
 // data sources: SQLite (encrypted), Open Trivia DB (Dio) and Firebase.
@@ -28,6 +32,9 @@ class AppDependencies {
   const AppDependencies({
     required this.settings,
     required this.speech,
+    required this.notifications,
+    required this.challengeAlerts,
+    required this.activePlayer,
     required this.matches,
     required this.auth,
     required this.categories,
@@ -39,6 +46,9 @@ class AppDependencies {
 
   final SettingsRepository settings;
   final SpeechService speech;
+  final NotificationService notifications;
+  final ChallengeAlertWatcher challengeAlerts;
+  final ValueNotifier<PlayerProfile?> activePlayer;
   final MatchRepository matches;
   final AuthRepository auth;
   final CategoryRepository categories;
@@ -53,43 +63,63 @@ class AppDependencies {
     final local = MatchLocalDataSource(db);
     final dio = buildDioClient(Env.fromDefine());
     final firebaseReady = await _startFirebase();
+    final cloud = firebaseReady ? FirestoreDataSource() : null;
+    final activePlayer = ValueNotifier<PlayerProfile?>(null);
 
     final questions = QuizQuestionRepository(OtdbApi(dio));
     final categories = CategoryRepository(
       OtdbApi(dio),
       CategoryLocalDataSource(db),
     );
+    final notifications = NotificationService();
+    final challenges = ChallengeRepository(
+      cloud: cloud,
+      currentPlayer: () => activePlayer.value,
+      loadQuestions: (name, difficulty, amount) async {
+        final list = await categories.getCategories();
+        if (list.isEmpty) {
+          throw const AppException(
+            'Categories are unavailable offline. Try again when connected.',
+          );
+        }
+        final category = list.firstWhere(
+          (c) =>
+              c.name == name ||
+              c.name.startsWith('$name ') ||
+              c.name.startsWith('$name:'),
+          orElse: () => list.first,
+        );
+        return questions.load(
+          categoryId: category.id,
+          difficulty: difficulty,
+          amount: amount,
+        );
+      },
+    );
+    final challengeAlerts = ChallengeAlertWatcher(
+      challenges: challenges,
+      notifications: notifications,
+      isEnabled: () => settings.getSwitch(SettingKeys.challengeAlerts),
+    );
+
     return AppDependencies(
       speech: SpeechService(),
+      notifications: notifications,
+      challengeAlerts: challengeAlerts,
+      activePlayer: activePlayer,
       settings: settings,
       matches: MatchRepository(local),
       auth: AuthRepository(
         authSource: firebaseReady ? FirebaseAuthSource() : null,
-        cloudData: firebaseReady ? FirestoreDataSource() : null,
+        cloudData: cloud,
         local: local,
         settings: settings,
       ),
       questions: questions,
       categories: categories,
-      packs: PackRepository(PackLocalDataSource(db)),
-      // Member 4's competition screens still use their sample data.
-      challenges: ChallengeRepository(
-        loadQuestions: (name, difficulty, amount) async {
-          final list = await categories.getCategories();
-          final category = list.firstWhere(
-            (c) =>
-                c.name == name ||
-                c.name.startsWith('$name ') ||
-                c.name.startsWith('$name:'),
-          );
-          return questions.load(
-            categoryId: category.id,
-            difficulty: difficulty,
-            amount: amount,
-          );
-        },
-      ),
-      leaderboards: LeaderboardRepository(),
+      packs: PackRepository(PackLocalDataSource(db), cloud: cloud),
+      challenges: challenges,
+      leaderboards: LeaderboardRepository(cloud: cloud),
     );
   }
 

@@ -58,7 +58,7 @@ class ChallengeRepository {
     return cloud.watchChallenges(player.id).asyncMap((rawList) async {
       final hydrated = <Challenge>[];
       for (final raw in rawList) {
-        final results = await guardCloud(
+        final results = await cloudGuard(
           () => cloud.getChallengeResults(raw.id),
         );
         hydrated.add(raw.forViewer(player.id, results));
@@ -81,9 +81,9 @@ class ChallengeRepository {
       return null;
     }
 
-    final raw = await guardCloud(() => cloud.getChallenge(id));
+    final raw = await cloudGuard(() => cloud.getChallenge(id));
     if (raw == null) return null;
-    final results = await guardCloud(() => cloud.getChallengeResults(id));
+    final results = await cloudGuard(() => cloud.getChallengeResults(id));
     final uid = _viewer?.id ?? '';
     return uid.isEmpty ? raw : raw.forViewer(uid, results);
   }
@@ -93,7 +93,7 @@ class ChallengeRepository {
     final cloud = _cloud;
     if (cloud != null) {
       _requireSignedIn();
-      await guardCloud(
+      await cloudGuard(
         () => cloud.updateChallengeStatus(
           id,
           accept ? ChallengeStatus.accepted : ChallengeStatus.declined,
@@ -127,7 +127,7 @@ class ChallengeRepository {
 
     if (cloud != null) {
       final sender = _requireSignedIn();
-      final opponentUid = await guardCloud(
+      final opponentUid = await cloudGuard(
         () => cloud.uidForNickname(trimmedName),
       );
       if (opponentUid == null) {
@@ -136,7 +136,7 @@ class ChallengeRepository {
       if (opponentUid == sender.id) {
         throw const AppException('You cannot challenge yourself.');
       }
-      final opponentProfile = await guardCloud(
+      final opponentProfile = await cloudGuard(
         () => cloud.getProfile(opponentUid),
       );
       final resolvedOpponentName = opponentProfile?.nickname ?? trimmedName;
@@ -162,7 +162,7 @@ class ChallengeRepository {
         playableQuestions: List.unmodifiable(playable),
         createdAt: DateTime.now(),
       );
-      await guardCloud(() => cloud.createChallenge(challenge));
+      await cloudGuard(() => cloud.createChallenge(challenge));
       return challenge;
     }
 
@@ -204,7 +204,7 @@ class ChallengeRepository {
             timeMs: q.myTimeMs,
           ),
       ];
-      return guardCloud(
+      return cloudGuard(
         () => cloud.submitChallengeResult(
           id,
           ChallengeResult(

@@ -19,6 +19,7 @@ import '../home/home_view_model.dart';
 import '../profile/profile_view_model.dart';
 import '../../data/repositories/match_repository.dart';
 import '../../data/repositories/challenge_repository.dart';
+import '../../data/repositories/leaderboard_repository.dart';
 
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key, required this.config, required this.onResults});
@@ -124,6 +125,24 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     });
     try {
       await vm.saveResult();
+      if (!mounted) return;
+      try {
+        final leaderboards = Provider.of<LeaderboardRepository>(
+          context,
+          listen: false,
+        );
+        final player = context.read<AuthViewModel>().player;
+        if (player != null && !player.isGuest) {
+          await leaderboards.syncPendingScores(
+            context.read<MatchRepository>(),
+            player: player,
+          );
+        }
+      } on ProviderNotFoundException {
+        // Standalone quiz widget tests omit LeaderboardRepository.
+      } catch (_) {
+        // Offline scores stay safely queued in pending_scores for later sync.
+      }
       if (!mounted) return;
       await Future.wait([
         context.read<HomeViewModel>().load(),

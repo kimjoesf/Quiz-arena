@@ -10,19 +10,20 @@ import 'match_repository.dart';
 /// Gives the leaderboard screens their rows and uploads queued local matches
 /// to Firestore when a cloud source is configured.
 class LeaderboardRepository {
-  LeaderboardRepository({CloudDataSource? cloud, DateTime Function()? now})
-    : _cloud = cloud,
-      _now = now ?? DateTime.now;
+  LeaderboardRepository({
+    CloudDataSource? cloud,
+    DateTime Function()? now,
+    this.limit = 50,
+  }) : _cloud = cloud,
+       _now = now ?? DateTime.now;
 
   final CloudDataSource? _cloud;
   final DateTime Function() _now;
+  final int limit;
 
   bool get isCloudBacked => _cloud != null;
 
-  Future<List<LeaderboardEntry>> fetch(
-    LeaderboardPeriod period, {
-    int limit = 50,
-  }) async {
+  Future<List<LeaderboardEntry>> fetch(LeaderboardPeriod period) async {
     final cloud = _cloud;
     if (cloud == null) {
       return switch (period) {
@@ -35,7 +36,7 @@ class LeaderboardRepository {
       LeaderboardPeriod.global => 'global',
       LeaderboardPeriod.weekly => Progression.weekId(_now()),
     };
-    return guardCloud(() => cloud.leaderboard(periodId, limit: limit));
+    return cloudGuard(() => cloud.leaderboard(periodId, limit: limit));
   }
 
   /// Uploads every pending local match belonging to [player] to Firestore.
@@ -59,7 +60,7 @@ class LeaderboardRepository {
 
     for (final match in mine) {
       try {
-        await guardCloud(
+        await cloudGuard(
           () => cloud.uploadMatch(
             MatchUpload(
               matchId: match.id,
@@ -82,7 +83,7 @@ class LeaderboardRepository {
 
     if (synced > 0 && localPlayer != null) {
       try {
-        await guardCloud(
+        await cloudGuard(
           () => cloud.updateProfile(
             player.copyWith(
               xp: localPlayer.xp,

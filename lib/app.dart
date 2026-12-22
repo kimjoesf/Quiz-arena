@@ -43,12 +43,15 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
   @override
   void initState() {
     super.initState();
+    widget.deps.notifications.init(onTap: (route) => _router.go(route));
     // Reload data only when the authenticated player actually changes.
     _auth.addListener(_reloadPlayer);
   }
 
   void _reloadPlayer() {
-    final playerId = _auth.player?.id;
+    final player = _auth.player;
+    widget.deps.activePlayer.value = player;
+    final playerId = player?.id;
     if (_playerDataLoaded && playerId == _lastPlayerId) return;
 
     _playerDataLoaded = true;
@@ -56,11 +59,23 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     _home.load();
     _profile.load();
     _packs.load();
+
+    if (player != null && !player.isGuest) {
+      widget.deps.challengeAlerts.start();
+      widget.deps.leaderboards
+          .syncPendingScores(widget.deps.matches, player: player)
+          .then((synced) {
+            if (synced > 0 && mounted) _home.load();
+          });
+    } else {
+      widget.deps.challengeAlerts.stop();
+    }
   }
 
   @override
   void dispose() {
     widget.deps.speech.stop();
+    widget.deps.challengeAlerts.stop();
     _auth.removeListener(_reloadPlayer);
     _auth.dispose();
     _router.dispose();
@@ -76,6 +91,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
     providers: [
       Provider.value(value: widget.deps.settings),
       Provider.value(value: widget.deps.speech),
+      Provider.value(value: widget.deps.notifications),
       Provider.value(value: widget.deps.matches),
       Provider.value(value: widget.deps.categories),
       Provider.value(value: widget.deps.questions),

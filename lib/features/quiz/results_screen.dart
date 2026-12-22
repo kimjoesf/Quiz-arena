@@ -61,10 +61,13 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       if (value != null) setState(() => reviewIndex = value);
                     },
                   ),
+                if (result.isMultiplayer) _Ranking(result: result),
                 if (result.isMultiplayer)
-                  _Ranking(players: result.players)
+                  Text(
+                    'Best streak: ${best.bestStreak}  |  Skipped: ${best.skipped}',
+                  )
                 else
-                  _Summary(player: best, xp: null),
+                  _Summary(player: best, xp: result.xpEarned),
                 SizedBox(height: s.lg),
                 Text(
                   result.isMultiplayer ? 'Review: ${best.name}' : 'Review',
@@ -100,7 +103,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       expandedAlignment: Alignment.centerLeft,
                       children: [
                         Text(
-                          'Your answer: ${a.chosenAnswer ?? 'No answer'}',
+                          'Your answer: ${a.reviewAnswer}',
                           style: context.text.bodyMedium,
                         ),
                         Text(
@@ -170,7 +173,7 @@ class _Summary extends StatelessWidget {
       ),
       QuizStatTile(
         icon: Icons.bolt_rounded,
-        value: xp == null ? '-' : '+$xp',
+        value: xp == null ? 'N/A' : '+$xp',
         label: 'XP earned',
       ),
     ];
@@ -210,19 +213,13 @@ class _Summary extends StatelessWidget {
 }
 
 class _Ranking extends StatelessWidget {
-  const _Ranking({required this.players});
-  final List<PlayerResult> players;
+  const _Ranking({required this.result});
+  final QuizResult result;
+  List<PlayerResult> get players => result.players;
 
   String _winnerText() {
     final first = players.first;
-    final tied = players
-        .where(
-          (p) =>
-              p.score == first.score &&
-              p.correct == first.correct &&
-              p.durationMs == first.durationMs,
-        )
-        .toList();
+    final tied = players.where((p) => result.rankOf(p) == 1).toList();
     if (tied.length > 1) return 'Draw: ${tied.map((p) => p.name).join(', ')}';
     return 'Winner: ${first.name}';
   }
@@ -243,16 +240,16 @@ class _Ranking extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(bottom: s.sm),
             child: Card(
-              color: i == 0
+              color: result.rankOf(players[i]) == 1
                   ? context.colors.primary.withValues(alpha: 0.12)
                   : null,
               child: ListTile(
-                leading: i == 0
+                leading: result.rankOf(players[i]) == 1
                     ? Icon(
                         Icons.emoji_events_rounded,
                         color: context.quizColors.warning,
                       )
-                    : CircleAvatar(child: Text('${i + 1}')),
+                    : CircleAvatar(child: Text('${result.rankOf(players[i])}')),
                 title: Text(players[i].name, style: context.text.titleMedium),
                 subtitle: Text(
                   '${players[i].correct}/${players[i].total} correct  -  ${(players[i].durationMs / 1000).round()} s',

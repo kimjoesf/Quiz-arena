@@ -20,6 +20,12 @@ class AnswerRecord {
   String get correctAnswer => question.options[question.correctIndex];
   String? get chosenAnswer =>
       selectedIndex == null ? null : question.options[selectedIndex!];
+  String get reviewAnswer {
+    if (isSkipped) return 'Skipped';
+    if (isTimeout) return 'Timed out';
+    return chosenAnswer ?? 'No answer';
+  }
+
   bool get isCorrect => selectedIndex == question.correctIndex;
 }
 
@@ -32,6 +38,14 @@ class PlayerResult {
   final String name;
   final List<AnswerRecord> answers;
   final int bestStreak;
+  static int compare(PlayerResult a, PlayerResult b) {
+    final score = b.score.compareTo(a.score);
+    if (score != 0) return score;
+    final correct = b.correct.compareTo(a.correct);
+    if (correct != 0) return correct;
+    return a.durationMs.compareTo(b.durationMs);
+  }
+
   int get score => answers.fold(0, (total, answer) => total + answer.points);
   int get correct => answers.where((a) => a.isCorrect).length;
   int get skipped => answers.where((a) => a.isSkipped).length;
@@ -43,9 +57,17 @@ class PlayerResult {
 }
 
 class QuizResult {
-  QuizResult({required this.config, required List<PlayerResult> players})
-    : players = List.unmodifiable(players);
+  QuizResult({
+    this.xpEarned,
+    required this.config,
+    required List<PlayerResult> players,
+  }) : players = List.unmodifiable(players);
+  final int? xpEarned;
   final QuizConfig config;
   final List<PlayerResult> players;
+  int rankOf(PlayerResult player) =>
+      1 +
+      players.where((other) => PlayerResult.compare(other, player) < 0).length;
+
   bool get isMultiplayer => players.length > 1;
 }

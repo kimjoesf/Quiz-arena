@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:quiz_arena/core/services/speech_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/errors/app_exception.dart';
@@ -7,6 +10,7 @@ import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/repositories/quiz_question_repository.dart';
 import 'package:quiz_arena/domain/game_rules.dart';
 import 'package:quiz_arena/features/quiz/quiz_config.dart';
+import 'package:quiz_arena/features/quiz/quiz_result.dart';
 import 'package:quiz_arena/features/quiz/quiz_view_model.dart';
 
 const question = Question(
@@ -28,7 +32,100 @@ class TestApi extends OtdbApi {
   }) async => response;
 }
 
+class DelayedSpeech extends SpeechService {
+  final reply = Completer<String?>();
+  String? text;
+  @override
+  Future<String?> listen() => reply.future;
+  @override
+  Future<bool> speak(String message) async {
+    text = message;
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
 void main() {
+  test('equal players share a rank and faster answers break a tie', () {
+    PlayerResult player(String name, int ms) => PlayerResult(
+      name: name,
+      bestStreak: 0,
+      answers: [
+        AnswerRecord(
+          question: question,
+          selectedIndex: 1,
+          timeTakenMs: ms,
+          points: 0,
+        ),
+      ],
+    );
+    final players = [player('A', 900), player('B', 800), player('C', 800)]
+      ..sort(PlayerResult.compare);
+    final result = QuizResult(
+      config: const QuizConfig(mode: QuizMode.passPlay, category: category),
+      players: players,
+    );
+    expect(players.last.name, 'A');
+    expect(players.map(result.rankOf), [1, 1, 3]);
+  });
+  test(
+    'pause ignores late voice replies and read aloud skips removed options',
+    () async {
+      final speech = DelayedSpeech();
+      final vm = QuizViewModel(
+        config: const QuizConfig(
+          mode: QuizMode.solo,
+          category: category,
+          amount: 5,
+        ),
+        questions: QuizQuestionRepository(TestApi()),
+        speech: speech,
+        readAloud: true,
+      );
+      addTearDown(vm.dispose);
+      await vm.load();
+      expect(speech.text, contains('Mars'));
+      final listening = vm.answerByVoice();
+      vm.pause();
+      vm.resume();
+      speech.reply.complete('A');
+      await listening;
+      expect(vm.session!.answers, isEmpty);
+      expect(vm.listening, isFalse);
+      vm.useFiftyFifty();
+      await vm.readQuestion();
+      for (final index in vm.session!.hiddenOptions) {
+        expect(speech.text, isNot(contains(question.options[index])));
+      }
+    },
+  );
+  testWidgets('feedback waits while paused and manual next cancels the delay', (
+    tester,
+  ) async {
+    final vm = QuizViewModel(
+      config: const QuizConfig(
+        mode: QuizMode.solo,
+        category: category,
+        amount: 5,
+      ),
+      questions: QuizQuestionRepository(TestApi()),
+    );
+    await vm.load();
+    vm.skip();
+    vm.pause();
+    await tester.pump(const Duration(seconds: 2));
+    expect(vm.session!.index, 0);
+    vm.resume();
+    await tester.pump(vm.rules.feedbackDelay);
+    expect(vm.session!.index, 1);
+    vm.answer(0);
+    vm.next();
+    await tester.pump(vm.rules.feedbackDelay);
+    expect(vm.session!.index, 2);
+    vm.dispose();
+  });
   test('an answer after the deadline becomes a timeout even before the timer callback', () async {
     final vm = QuizViewModel(
       config: const QuizConfig(

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../../core/errors/app_exception.dart';
 import '../../data/repositories/quiz_question_repository.dart';
 import '../../domain/game_rules.dart';
+import '../../core/services/speech_service.dart';
+import '../../domain/voice_parser.dart';
 import '../../domain/game_session.dart';
 import 'quiz_config.dart';
 import 'quiz_result.dart';
@@ -17,13 +19,98 @@ class QuizViewModel extends ChangeNotifier {
     required this.questions,
     this.rules = const GameRules(),
     this.saver,
+    this.onFeedbackEnd,
+    this.speech,
+    this.readAloud = false,
   });
   final QuizConfig config;
   final QuizQuestionRepository questions;
   final GameRules rules;
   final QuizMatchSaver? saver;
   Future<void> saveResult() async {
-    if (result != null) await saver?.save(result!);
+    final completed = result;
+    if (completed == null || saver == null) return;
+    await saver!.save(completed);
+    if (saver!.xpEarned != null) {
+      result = QuizResult(
+        config: config,
+        players: completed.players,
+        xpEarned: saver!.xpEarned,
+      );
+    }
+  }
+
+  final SpeechService? speech;
+  final bool readAloud;
+  String? voiceMessage;
+  bool listening = false;
+  int _speechGeneration = 0;
+
+  void _stopSpeech() {
+    _speechGeneration++;
+    listening = false;
+    voiceMessage = null;
+    speech?.stop();
+  }
+
+  Future<void> readQuestion() async {
+    if (speech == null ||
+        listening ||
+        session == null ||
+        loading ||
+        paused ||
+        handover ||
+        session!.isAnswered) {
+      return;
+    }
+    voiceMessage = null;
+    final generation = ++_speechGeneration;
+    final question = session!.current;
+    final text = StringBuffer(question.text);
+    for (var i = 0; i < question.options.length; i++) {
+      if (!session!.hiddenOptions.contains(i)) {
+        text.write('. ${String.fromCharCode(65 + i)}. ${question.options[i]}');
+      }
+    }
+    final available = await speech!.speak(text.toString());
+    if (!_disposed && generation == _speechGeneration && !available) {
+      voiceMessage = 'Read aloud is not available on this device.';
+      notifyListeners();
+    }
+  }
+
+  Future<void> answerByVoice() async {
+    final session = this.session;
+    if (speech == null ||
+        listening ||
+        session == null ||
+        session.isAnswered ||
+        paused ||
+        handover ||
+        loading) {
+      return;
+    }
+    final generation = ++_speechGeneration;
+
+    listening = true;
+    voiceMessage = 'Listening...';
+    notifyListeners();
+    final spoken = await speech!.listen();
+    if (_disposed || generation != _speechGeneration) return;
+    listening = false;
+    final answer = spoken == null
+        ? null
+        : VoiceParser.matchAnswer(
+            spoken,
+            session.current.options,
+            hidden: session.hiddenOptions,
+          );
+    if (answer == null) {
+      voiceMessage = 'No clear answer heard. Try again or tap an option.';
+      notifyListeners();
+    } else {
+      this.answer(answer);
+    }
   }
 
   GameSession? session;
@@ -32,7 +119,16 @@ class QuizViewModel extends ChangeNotifier {
   bool paused = false;
   bool handover = false;
   QuizResult? result;
+  final VoidCallback? onFeedbackEnd;
   Timer? _timer;
+
+  void _showFeedback() {
+    _stopTimer();
+    _stopSpeech();
+    _timer = Timer(rules.feedbackDelay, onFeedbackEnd ?? next);
+    notifyListeners();
+  }
+
   final Stopwatch _clock = Stopwatch();
   Duration _budget = Duration.zero;
   bool _disposed = false;
@@ -57,6 +153,7 @@ class QuizViewModel extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    if (session != null) _stopSpeech();
     final generation = ++_generation;
     _stopTimer();
     loading = true;
@@ -96,6 +193,7 @@ class QuizViewModel extends ChangeNotifier {
     } finally {
       if (!_disposed && generation == _generation) {
         loading = false;
+        if (readAloud && error == null) readQuestion();
         notifyListeners();
       }
     }
@@ -106,6 +204,11 @@ class QuizViewModel extends ChangeNotifier {
     _budget = rules.questionTime;
     _clock.reset();
     if (paused || handover) return;
+    _runCountdown();
+  }
+
+  void _runCountdown() {
+    if (readAloud && !loading) readQuestion();
     _clock.start();
     _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (remaining == Duration.zero) {
@@ -131,8 +234,7 @@ class QuizViewModel extends ChangeNotifier {
       left,
       timeout: timeout || expired,
     )) {
-      _stopTimer();
-      notifyListeners();
+      _showFeedback();
     }
   }
 
@@ -142,7 +244,10 @@ class QuizViewModel extends ChangeNotifier {
       answer(null, timeout: true);
       return;
     }
-    if (session!.useFiftyFifty()) notifyListeners();
+    if (session!.useFiftyFifty()) {
+      _stopSpeech();
+      notifyListeners();
+    }
   }
 
   void skip() {
@@ -152,8 +257,7 @@ class QuizViewModel extends ChangeNotifier {
       return;
     }
     if (session!.skip(remaining)) {
-      _stopTimer();
-      notifyListeners();
+      _showFeedback();
     }
   }
 
@@ -165,6 +269,7 @@ class QuizViewModel extends ChangeNotifier {
         result != null) {
       return;
     }
+    _stopTimer();
     session!.next();
     if (session!.state == GameState.finished) {
       _stopTimer();
@@ -182,13 +287,7 @@ class QuizViewModel extends ChangeNotifier {
         session = GameSession(session!.questions, rules: rules)..start();
         _startTimer();
       } else {
-        _players.sort((a, b) {
-          final score = b.score.compareTo(a.score);
-          if (score != 0) return score;
-          final correct = b.correct.compareTo(a.correct);
-          if (correct != 0) return correct;
-          return a.durationMs.compareTo(b.durationMs);
-        });
+        _players.sort(PlayerResult.compare);
         result = QuizResult(config: config, players: _players);
       }
     } else if (!session!.isAnswered) {
@@ -202,6 +301,7 @@ class QuizViewModel extends ChangeNotifier {
     _budget = remaining;
     _clock.reset();
     _stopTimer();
+    _stopSpeech();
     paused = true;
     notifyListeners();
   }
@@ -209,18 +309,12 @@ class QuizViewModel extends ChangeNotifier {
   void resume() {
     if (!paused) return;
     paused = false;
-    if (session != null &&
-        !session!.isAnswered &&
-        result == null &&
-        !handover) {
-      _clock.start();
-      _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-        if (remaining == Duration.zero) {
-          answer(null, timeout: true);
-        } else {
-          notifyListeners();
-        }
-      });
+    if (session != null && result == null && !handover && !loading) {
+      if (session!.isAnswered) {
+        _showFeedback();
+        return;
+      }
+      _runCountdown();
     }
     notifyListeners();
   }
@@ -233,6 +327,7 @@ class QuizViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _stopSpeech();
     _generation++;
     _stopTimer();
     super.dispose();

@@ -228,6 +228,8 @@ class Challenge {
     );
   }
 
+  /// Merges the frozen [playableQuestions] snapshot with both players'
+  /// submitted [ChallengeAnswer] records into displayable head-to-head rows.
   List<ChallengeQuestion> _buildBreakdown(
     ChallengeResult? mine,
     ChallengeResult? theirs,

@@ -32,8 +32,8 @@ MatchRepository? _maybeMatches(BuildContext context) {
 }
 
 /// Routes for the Competition screens: leaderboards, Arena challenges and the
-/// challenge detail. Member 1 adds these to the app router. The repositories
-/// come from the app-level Provider setup in app.dart.
+/// challenge detail. Each route keys its view model by the signed-in player id
+/// so switching accounts resets active Firestore streams cleanly.
 List<RouteBase> competitionRoutes() => [
   GoRoute(
     path: RouteNames.leaderboards,

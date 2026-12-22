@@ -25,9 +25,11 @@ class PackEditorScreen extends StatelessWidget {
   }
 }
 
+/// The editor page: app bar with Save, then the details and the questions.
 class _EditorView extends StatelessWidget {
   const _EditorView();
 
+  /// Checks and saves the pack, and closes the editor only if that worked.
   Future<void> _save(BuildContext context) async {
     final editor = context.read<PackEditorViewModel>();
     final packs = context.read<PacksViewModel>();
@@ -72,9 +74,9 @@ class _EditorView extends StatelessWidget {
             TextButton(
               onPressed: vm.isSaving ? null : () => _save(context),
               child: vm.isSaving
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  ? SizedBox.square(
+                      dimension: space.lg,
+                      child: const CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Text('Save'),
             ),

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/models/question_pack.dart';
+import 'pack_voice_buttons.dart';
 import 'packs_view_model.dart';
 import '../quiz/quiz_config.dart';
 
@@ -19,6 +20,7 @@ class PacksScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('My packs'),
         actions: [
+          const PackVoiceButtons(),
           IconButton(
             tooltip: 'Shared packs',
             icon: const Icon(Icons.public),
@@ -62,7 +64,11 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, size: 64, color: context.colors.error),
+            Icon(
+              Icons.error_outline,
+              size: space.xl * 2,
+              color: context.colors.error,
+            ),
             SizedBox(height: space.md),
             Text(
               message,
@@ -100,7 +106,7 @@ class _EmptyState extends StatelessWidget {
             children: [
               Icon(
                 Icons.collections_bookmark_outlined,
-                size: 64,
+                size: space.xl * 2,
                 color: context.colors.onSurfaceVariant,
               ),
               SizedBox(height: space.md),
@@ -209,7 +215,7 @@ class _PackCard extends StatelessWidget {
               children: [
                 Icon(
                   Icons.quiz_outlined,
-                  size: 18,
+                  size: space.md,
                   color: context.colors.onSurfaceVariant,
                 ),
                 SizedBox(width: space.xs),
@@ -218,7 +224,7 @@ class _PackCard extends StatelessWidget {
                   style: context.text.bodyMedium,
                 ),
                 SizedBox(width: space.md),
-                _StatusChip(status: pack.status),
+                Flexible(child: _StatusChip(status: pack.status)),
               ],
             ),
             SizedBox(height: space.sm),
@@ -243,9 +249,11 @@ class _PackCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Share',
                   icon: sharing
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                      ? SizedBox.square(
+                          dimension: space.lg,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
                         )
                       : const Icon(Icons.share_outlined),
                   onPressed: sharing ? null : () => _share(context),
@@ -268,15 +276,15 @@ class _PackCard extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
 
     final problem = await vm.publish(pack.id);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          problem == null
-              ? '"${pack.title}" is now shared'
-              : '"${pack.title}" was not shared. $problem',
-        ),
-      ),
-    );
+    final String message;
+    if (problem != null) {
+      message = '"${pack.title}" was not shared. $problem';
+    } else if (vm.isWaiting(pack.id)) {
+      message = '"${pack.title}" will be shared when you are online';
+    } else {
+      message = '"${pack.title}" is now shared';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
@@ -318,7 +326,8 @@ class _PackCard extends StatelessWidget {
   }
 }
 
-/// Small label: green for published packs, amber for drafts.
+/// Small label: green for published packs, amber for drafts, and the theme's
+/// primary colour for packs waiting to upload.
 class _StatusChip extends StatelessWidget {
   final String status;
 
@@ -327,10 +336,11 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final space = context.spacing;
-    final published = status == 'published';
-    final color = published
-        ? context.quizColors.success
-        : context.quizColors.warning;
+    final (label, color) = switch (status) {
+      'published' => ('Published', context.quizColors.success),
+      'waiting' => ('Waiting to upload', context.colors.primary),
+      _ => ('Draft', context.quizColors.warning),
+    };
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: space.sm, vertical: space.xs),
@@ -339,7 +349,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(space.radius),
       ),
       child: Text(
-        published ? 'Published' : 'Draft',
+        label,
         style: context.text.labelMedium?.copyWith(color: color),
       ),
     );

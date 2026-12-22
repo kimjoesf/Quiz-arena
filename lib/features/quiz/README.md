@@ -35,61 +35,76 @@ Pass-and-play gives every player the same question set and fresh lifelines.
 Results sort by score, correct answers, then duration. Exact ties are displayed
 as draws. Local multiplayer is not added to an account's match history.
 
-Solo, pack, daily and challenge results use the existing match transaction;
-signed-in players get the existing upload-queue row, guests do not. Repeated
-Finish taps share the save and do not create another match. Failed saves remain
-on the final question for retry. Existing XP, levels and streak values are
-preserved; the team's progression module does not supply those rules yet, so
-results display '-' for XP rather than inventing an award.
+### Saving and XP
 
-Daily setup uses the date and a sorted category list, medium difficulty and ten
-questions. It checks existing local daily completion before loading and saving,
-rejects expired runs at midnight and disables replay. The shared competition
-module can replace this rotation when its daily policy is supplied.
+Solo, pack, daily and accepted challenge results use the shared match
+transaction. The quiz screen passes `Progression.applyQuizResult` to the
+saver to update XP, level and the daily play streak. The XP tile shows the
+difference between the new and previous totals. Without the callback, XP
+stays unchanged and the tile displays N/A.
 
-Challenges serialize the exact Question list including option order and the
-correct index. Newly created challenges load that set once. Gameplay rejects
-missing payloads, declined/expired challenges and already completed attempts.
-The first result goes through the existing ChallengeRepository.recordAttempt.
-Old mock challenges without playable questions stay visible but cannot be played.
+Signed-in matches enter the pending score queue. Guest games stay local.
+The quiz screen asks the leaderboard repository to sync pending scores,
+then refreshes Home and Profile. The shared SyncService also handles queued
+scores at startup and when connectivity returns.
 
-## Team integration boundaries
+Daily setup uses the date and sorted category list, medium difficulty and
+ten questions. It checks local daily completion before loading and saving
+and rejects a game carried over from yesterday. Daily and challenge results
+have no replay button.
 
-QuizQuestionRepository is a small gameplay adapter to the single configured
-OtdbApi/Dio client. It validates the returned question list. Category caching
-continues to use the existing CategoryRepository. General offline question
-caching/no-repeat policy is still a content-pipeline dependency; locally saved
-packs play without making an API request.
+### Friend challenges
 
-The challenge repository remains the team's in-memory implementation. Exact
-payloads and result submission are integrated, but cross-device Firestore
-challenge synchronization is not implemented by this contribution. Pending
-score upload, progression, notifications and cloud pack wiring remain with
-those existing team features. Player and PlayerProfile are not globally merged;
-the save adapter obtains the current local Player before saving.
+The shared repository uses Firestore when Firebase is available and an
+in-memory fallback otherwise. Each player receives the saved questions,
+including their option order and correct indices.
+
+1. Check eligibility before play and again before submission. Reject missing
+   questions, declined or expired challenges and already completed attempts.
+2. Wait for `ChallengeRepository.recordAttempt` to accept the attempt.
+   Rejected attempts earn no XP, match history entry or queued score.
+3. Save locally with a stable match ID. Repeated Finish taps share one save.
+   If this write fails after acceptance, tap **Finish** again on the same
+   screen. The saver remembers acceptance in `_challengeSubmitted` and
+   retries only the local write.
+
+This flag lives in memory for the current screen. Closing the screen or
+restarting the app loses that state. If the server accepted an attempt but
+the confirmation never arrived, the flag cannot establish acceptance.
+
+### Question sources
+
+`QuizQuestionRepository` validates questions fetched from the shared API.
+Category caching uses the existing category repository. General offline API
+question caching and repeat prevention remain a content dependency. Saved
+packs can be played without an API request.
 
 ## Verification
 
-`test/quiz/` contains Dart tests for scoring bounds, transitions, lifelines,
-question validation, pause/timeout, handovers, daily setup/completion, real
-transactional saves, guest behavior, challenge payloads/first-attempt rules,
-voice ambiguity and responsive widget completion. No Python tests are added.
+Run these checks from the project root.
 
 ```powershell
-flutter test
-flutter analyze --no-fatal-infos
-flutter build apk --debug
+flutter test test/quiz/save_match_test.dart
+flutter test test/quiz
 ```
 
-Device checks: start from shared main.dart; play a quiz, rotate after selecting
-an answer, pause/background/resume, use both lifelines, finish, review and replay.
-Check History/Profile, both themes, a local pack and all pass-and-play handovers.
-Enable voice answers/read-aloud in Settings; test permissions denied, unavailable
-recognition, A-D/ordinal/text answers and cancellation when leaving a question.
-Speech availability and language support depend on the device's installed services.
+The save tests simulate a duplicate rejection and a local profile becoming
+available after acceptance. They check XP, history, queued scores and the
+number of submissions without contacting real accounts.
 
-Verified on this branch: `dart analyze lib test/quiz` reports no issues; the
-full suite passes 121 tests. The downloaded-pack screen suite and voice-answer
-widget flow were rechecked after final integration changes. An Android x64
-debug APK builds successfully from the shared `lib/main.dart`. Actual microphone
-recognition and TTS output still require a device with the appropriate services.
+### Check from the UI
+
+1. Sign in with a test account. Note its current XP and recent matches.
+2. Open **Home > Challenge a friend > Challenge a friend**. Enter a different
+   registered test nickname, choose five questions and tap **Send challenge**.
+3. Open **Sent**, select the new entry and tap **Play challenge**. Finish it.
+   Compare XP earned with the change in Profile and check for one new match.
+4. Reopen the same challenge. The play button should be gone for that
+   account. Its XP and history should stay unchanged.
+5. For a duplicate check, open a new challenge on two emulators signed in as
+   the same player. Start both rounds before finishing either. Finish on
+   the first emulator, then the second. Only the first should earn rewards.
+
+The UI cannot reliably simulate a local write failure after acceptance.
+Use the retry test above for that case. Disconnecting the network tests a
+different failure before the device can confirm submission.

@@ -193,6 +193,33 @@ void main() {
         throwsA(isA<AppException>()),
       );
     });
+
+    test('declining a cloud challenge persists status and unknown id returns null', () async {
+      final monaRepo = ChallengeRepository(
+        cloud: cloud,
+        currentPlayer: () => mona,
+        loadQuestions: (_, _, amount) async => _questions(amount),
+      );
+      final omarRepo = ChallengeRepository(
+        cloud: cloud,
+        currentPlayer: () => omar,
+        loadQuestions: (_, _, amount) async => _questions(amount),
+      );
+
+      final sent = await monaRepo.sendChallenge(
+        opponentName: 'OMAR',
+        category: 'History',
+        difficulty: 'hard',
+        questionCount: 5,
+      );
+      await omarRepo.respond(sent.id, accept: false);
+
+      final declined = await omarRepo.findById(sent.id);
+      expect(declined, isNotNull);
+      expect(declined!.status, ChallengeStatus.declined);
+      expect(ChallengeRules.canRecordAttempt(declined), isFalse);
+      expect(await omarRepo.findById('does-not-exist'), isNull);
+    });
   });
 
   group('Cloud-backed LeaderboardRepository and offline score sync', () {
